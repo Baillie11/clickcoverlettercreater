@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>VitaePro · Administration</title>
+    <link rel="stylesheet" href="/dashboard/assets/admin.css" />
+    <script defer src="/dashboard/assets/admin.js"></script>
+    <script defer src="/dashboard/assets/commercial.js"></script>
+  </head>
+  <body>
+    <div id="login" hidden>
+      <form id="login-form" class="login-card">
+        <a class="brand" href="/"
+          >Vitae<span>Pro</span><small>ADMINISTRATION</small></a
+        >
+        <h1>Welcome back.</h1>
+        <p>Sign in with your administrator account.</p>
+        <label
+          >Email<input
+            name="email"
+            type="email"
+            autocomplete="username"
+            required /></label
+        ><label
+          >Password<input
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required /></label
+        ><button>Sign in securely →</button>
+        <p id="login-error" role="alert"></p>
+        <p><a href="/dashboard/forgot-password">Forgot your password?</a></p>
+        <small
+          >Administrator access is separate from your VitaePro customer
+          account.</small
+        >
+      </form>
+    </div>
+    <div id="shell" hidden>
+      <aside>
+        <a class="brand" href="/dashboard"
+          >Vitae<span>Pro</span><small>BUSINESS INTELLIGENCE</small></a
+        >
+        <p class="nav-caption">WORKSPACE</p>
+        <nav id="nav"></nav>
+        <div class="sidebar-footer">
+          <span class="dot"></span> Administration<br /><small
+            >Australia / Brisbane</small
+          ><a href="/dashboard.html">Customer application tracker ↗</a>
+        </div>
+      </aside>
+      <div class="workspace">
+        <header>
+          <span class="eyebrow">VITAEPro / ADMINISTRATION</span>
+          <div>
+            <span id="identity"></span
+            ><button class="quiet" id="logout">Log out</button>
+          </div>
+        </header>
+        <main>
+          <div class="heading">
+            <div>
+              <p class="eyebrow" id="section-label">PLATFORM PERFORMANCE</p>
+              <h1 id="title">Overview</h1>
+              <p id="subtitle">
+                A clear view of your entire VitaePro community.
+              </p>
+            </div>
+            <form id="period-form">
+              <label
+                >Reporting period<select name="period" id="period">
+                  <option value="today">Today</option>
+                  <option value="yesterday">Yesterday</option>
+                  <option value="7d">Last 7 days</option>
+                  <option value="30d" selected>Last 30 days</option>
+                  <option value="month">This month</option>
+                  <option value="last-month">Last month</option>
+                  <option value="year">This year</option>
+                  <option value="all">All time</option>
+                  <option value="custom">Custom dates</option>
+                </select></label
+              >
+              <div id="custom-dates" hidden>
+                <label>From<input type="date" name="start" /></label
+                ><label>Through<input type="date" name="end" /></label
+                ><button>Apply</button>
+              </div>
+            </form>
+          </div>
+          <p id="notice" class="notice" role="status"></p>
+          <div id="content" aria-live="polite"></div>
+        </main>
+        <footer>
+          VitaePro Administration
+          <span>Private workspace · Reporting in Australia/Brisbane</span>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>

@@ -499,6 +499,11 @@
     return 'app-status ' + status.toLowerCase().replace(/\s+/g, '-');
   }
 
+  function escapeCell(value) {
+    const characters = {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
+    return String(value ?? "").replace(/[&<>"']/g, character => characters[character]);
+  }
+
   function renderApplicationsTable(filteredApps = applications) {
     const tbody = document.getElementById('applicationsTableBody');
 
@@ -509,20 +514,20 @@
 
 
     tbody.innerHTML = filteredApps.map(app => `
-      <tr data-id="${app.id}">
+      <tr data-id="${escapeCell(app.id)}">
         <td>${formatDate(app.date)}</td>
-        <td>${app.company || 'N/A'}</td>
-        <td>${app.role || 'N/A'}</td>
+        <td>${escapeCell(app.company || "N/A")}</td>
+        <td>${escapeCell(app.role || "N/A")}</td>
         <td>
-          <select class="status-dropdown" data-app-id="${app.id}">
+          <select class="status-dropdown" data-app-id="${escapeCell(app.id)}">
             ${STATUS_OPTIONS.map(opt => `<option value="${opt}"${app.status === opt ? ' selected' : ''}>${opt}</option>`).join('')}
           </select>
         </td>
-        <td>${(app.notes || '').substring(0, 50)}${app.notes && app.notes.length > 50 ? '...' : ''}</td>
+        <td>${escapeCell((app.notes || '').substring(0, 50))}${app.notes && app.notes.length > 50 ? '...' : ''}</td>
         <td>
           <div class="app-actions">
-            <button type="button" class="app-action-btn edit-app" data-id="${app.id}">✏️ Edit</button>
-            <button type="button" class="app-action-btn delete delete-app" data-id="${app.id}">🗑️ Delete</button>
+            <button type="button" class="app-action-btn edit-app" data-id="${escapeCell(app.id)}">✏️ Edit</button>
+            <button type="button" class="app-action-btn delete delete-app" data-id="${escapeCell(app.id)}">🗑️ Delete</button>
           </div>
         </td>
       </tr>

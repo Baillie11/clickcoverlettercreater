@@ -31,6 +31,7 @@ async function initDatabase() {
         user: process.env.MYSQL_USER,
         password: process.env.MYSQL_PASSWORD,
         database: process.env.MYSQL_DATABASE,
+        timezone: 'Z',
         waitForConnections: true,
         connectionLimit: 10,
         queueLimit: 0
@@ -48,6 +49,7 @@ async function initDatabase() {
       dbType = 'mysql';
     } catch (e) {
       console.error('❌ MySQL connection failed:', e.message);
+      if (process.env.NODE_ENV === 'production') throw e;
       console.error('Falling back to JSON store');
       dbType = 'json';
     }
@@ -451,7 +453,7 @@ const corsOptions = {
   credentials: true
 };
 app.use(cors(corsOptions));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '1mb', verify: (req,res,buffer) => { if(req.originalUrl==='/dashboard/integrations/clicksurvey') req.rawBody=Buffer.from(buffer); } }));
 
 // Disable caching
 app.use((req, res, next) => {
@@ -462,7 +464,18 @@ app.use((req, res, next) => {
 });
 
 // Serve static files
-app.use(express.static(__dirname));
+// Only browser assets are public; never serve repository source, exports or databases.
+const publicFiles = new Set(['index.html','app.html','profile.html','ai-tools.html','dashboard.html','dashboard.js','script.js','styles.css','env.js','favicon.svg','coverLetterTemplates.js','privacy-preferences.js','file_00000000c0b072099e9e36002c00a3d1.png']);
+let administration = null;
+app.post('/dashboard/integrations/clicksurvey',(req,res,next)=>administration ? require('./admin/clicksurvey').webhook(db)(req,res,next) : res.status(503).json({error:'Integration unavailable'}));
+app.use('/dashboard', (req,res,next) => administration ? administration(req,res,next) : res.status(503).json({error:'Administration requires configured MySQL migrations and ADMIN_ENCRYPTION_KEY'}));
+app.get('/admin-dashboard.html', (req,res) => res.redirect('/dashboard/login'));
+app.get('/api/admin/stats', (req,res) => res.status(410).json({error:'Use authenticated /dashboard/api/analytics'}));
+app.use((req,res,next) => {
+  const file = req.path === '/' ? 'index.html' : req.path.slice(1);
+  if (['GET','HEAD'].includes(req.method) && publicFiles.has(file)) return res.sendFile(path.join(__dirname,file));
+  next();
+});
 
 // Helper functions
 function genId() {
@@ -474,13 +487,15 @@ function genToken() {
 }
 
 function nowIso() {
-  return new Date().toISOString();
+  const iso = new Date().toISOString();
+  return dbType === 'mysql' ? iso.slice(0,19).replace('T',' ') : iso;
 }
 
 function plusDays(days) {
   const d = new Date();
   d.setDate(d.getDate() + days);
-  return d.toISOString();
+  const iso = d.toISOString();
+  return dbType === 'mysql' ? iso.slice(0,19).replace('T',' ') : iso;
 }
 
 function rowToResponse(row) {
@@ -817,7 +832,7 @@ const DB = {
           data.role,
           cleanApplicationStatus(data.status),
           cleanApplicationNotes(data.notes),
-          data.date || now,
+          String(data.date || now).slice(0,10),
           paragraphsJson,
           data.timeSpent || 0,
           now,
@@ -874,7 +889,7 @@ const DB = {
       if (updates.role !== undefined) { fields.push('role = ?'); values.push(updates.role); }
       if (updates.status !== undefined) { fields.push('status = ?'); values.push(updates.status); }
       if (updates.notes !== undefined) { fields.push('notes = ?'); values.push(updates.notes); }
-      if (updates.date !== undefined) { fields.push('date = ?'); values.push(updates.date); }
+      if (updates.date !== undefined) { fields.push('date = ?'); values.push(String(updates.date).slice(0,10)); }
       if (updates.paragraphs !== undefined) { fields.push('paragraphs = ?'); values.push(JSON.stringify(updates.paragraphs)); }
       if (updates.timeSpent !== undefined) { fields.push('timeSpent = ?'); values.push(updates.timeSpent); }
       
@@ -942,7 +957,7 @@ const DB = {
     if (dbType === 'mysql') {
       await db.execute(
         'INSERT INTO password_reset_tokens (token, userId, createdAt, expiresAt, used) VALUES (?, ?, ?, ?, 0)',
-        [token, userId, createdAt, expiresAt]
+        [token, userId, createdAt, new Date(expiresAt)]
       );
     } else if (dbType === 'sqlite') {
       db.prepare('INSERT INTO password_reset_tokens (token, userId, createdAt, expiresAt, used) VALUES (?, ?, ?, ?, 0)')
@@ -1015,6 +1030,10 @@ async function getUserFromAuth(req) {
     
     const user = await DB.findUserById(session.userId);
     if (!user) return null;
+    if (process.env.ADMIN_ENCRYPTION_KEY && dbType === 'mysql') {
+      const [state] = await db.execute('SELECT status FROM vp_customer_state WHERE user_id=?',[user.id]);
+      if (state[0]?.status === 'suspended') return null;
+    }
     
     return { token, user: { id: user.id, username: user.username } };
   } catch (e) {
@@ -1023,6 +1042,7 @@ async function getUserFromAuth(req) {
   }
 }
 
+require('./admin/customer').mount(app,()=>administration ? db : null,getUserFromAuth);
 // Routes
 app.get('/health', (req, res) => {
   res.json({ ok: true, database: dbType });
@@ -1051,6 +1071,7 @@ app.post('/auth/register', async (req, res) => {
     const id = genId();
     const hash = bcrypt.hashSync(password, 10);
     await DB.createUser(id, uname, hash);
+    if(administration) await require('./admin/customer').registration(db,id,req.body).catch(()=>console.error('Registration preferences could not be recorded; consent remains off'));
     
     const token = genToken();
     await DB.createSession(token, id);
@@ -1072,8 +1093,13 @@ app.post('/auth/login', async (req, res) => {
     if (!user) return res.status(401).json({ error: 'Invalid credentials' });
     if (!bcrypt.compareSync(password, user.passwordHash)) return res.status(401).json({ error: 'Invalid credentials' });
     
+    if (process.env.ADMIN_ENCRYPTION_KEY && dbType === 'mysql') {
+      const [state] = await db.execute('SELECT status FROM vp_customer_state WHERE user_id=?',[user.id]);
+      if (state[0]?.status === 'suspended') return res.status(403).json({error:'Account suspended'});
+    }
     const token = genToken();
     await DB.createSession(token, user.id);
+    if (administration) await require('./admin/analytics').recordEvent(db,user.id,'login',crypto.randomUUID()).catch(()=>console.error('Login activity receipt failed'));
     
     // Send login alert email (non-blocking)
     sendLoginAlert(user.username, user.id).catch(err => 
@@ -1325,6 +1351,27 @@ app.delete('/responses/:id', async (req, res) => {
   }
 });
 
+// Explicit receipts: legacy saved letters never imply a submitted job.
+app.post('/api/activity/cover-letter', async (req,res) => {
+  const auth=await getUserFromAuth(req); if(!auth) return res.status(401).json({error:'Unauthorized'});
+  if(!administration) return res.status(503).json({error:'Tracking unavailable'});
+  try { await require('./admin/analytics').recordEvent(db,auth.user.id,'cover_letter',req.body.documentId); res.json({ok:true}); }
+  catch(e) { res.status(e.status || 500).json({error:'Unable to record export'}); }
+});
+app.post('/applications/:id/confirm-submission', async (req,res) => {
+  const auth=await getUserFromAuth(req); if(!auth) return res.status(401).json({error:'Unauthorized'});
+  if(!administration) return res.status(503).json({error:'Tracking unavailable'});
+  if(req.body.confirmed!==true) return res.status(400).json({error:'Explicit confirmation required'});
+  try {
+    await require('./admin/db').transaction(db,async c=>{
+      const [apps]=await c.execute('SELECT id FROM applications WHERE id=? AND userId=? FOR UPDATE',[req.params.id,auth.user.id]);
+      if(!apps.length) throw Object.assign(new Error('Not found'),{status:404});
+      await require('./admin/analytics').recordEvent(c,auth.user.id,'submission',req.params.id);
+      await c.execute("UPDATE applications SET status='Applied',updatedAt=UTC_TIMESTAMP() WHERE id=? AND userId=?",[req.params.id,auth.user.id]);
+    }); res.json({ok:true});
+  } catch(e) {res.status(e.status || 500).json({error:'Unable to confirm submission'});}
+});
+
 // Applications endpoints
 app.get('/applications', async (req, res) => {
   const auth = await getUserFromAuth(req);
@@ -1459,7 +1506,8 @@ app.post('/api/generate-paragraphs', async (req, res) => {
     });
   }
   
-  const { jobAdText, profile, resumeText } = req.body || {};
+  const { jobAdText, profile, resumeText, generationId } = req.body || {};
+  if (generationId !== undefined && !/^[\w.-]{1,100}$/.test(generationId)) return res.status(400).json({error:'Invalid generation ID'});
   if (!jobAdText) return res.status(400).json({ error: 'Missing jobAdText' });
   
   try {
@@ -1507,6 +1555,9 @@ app.post('/api/generate-paragraphs', async (req, res) => {
     // Merge extracted job info with generated responses
     result.jobInfo = { ...extracted, ...result.jobInfo };
     incrementStat('aiGenerateCalls');
+    if (administration && Array.isArray(result.responses) && result.responses.length && result.responses.every(r=>typeof r.text==='string' && r.text.trim())) {
+      await require('./admin/analytics').recordEvent(db,auth.user.id,'response',generationId || crypto.randomUUID(),result.responses.length).catch(()=>console.error('Response activity receipt failed'));
+    }
     
     res.json(result);
   } catch (e) {
@@ -1526,172 +1577,17 @@ app.post('/api/generate-paragraphs', async (req, res) => {
   }
 });
 
-// Admin Stats API
-app.get('/api/admin/stats', async (req, res) => {
-  try {
-    const stats = {
-      totalUsers: 0,
-      totalApplications: 0,
-      totalResponses: 0,
-      aiCallsExtract: 0,
-      aiCallsGenerate: 0,
-      applicationsByStatus: {},
-      recentActivity: [],
-      topUsers: []
-    };
-
-    // Get total users
-    if (dbType === 'mysql') {
-      const [userRows] = await db.execute('SELECT COUNT(*) as count FROM users');
-      stats.totalUsers = userRows[0].count;
-      
-      const [appRows] = await db.execute('SELECT COUNT(*) as count FROM applications');
-      stats.totalApplications = appRows[0].count;
-      
-      const [respRows] = await db.execute('SELECT COUNT(*) as count FROM responses');
-      stats.totalResponses = respRows[0].count;
-      
-      // Applications by status
-      const [statusRows] = await db.execute(
-        'SELECT status, COUNT(*) as count FROM applications GROUP BY status ORDER BY count DESC'
-      );
-      statusRows.forEach(row => {
-        stats.applicationsByStatus[row.status || 'Unknown'] = row.count;
-      });
-      
-      // Top users by applications
-      const [topUserRows] = await db.execute(`
-        SELECT u.username, COUNT(a.id) as applicationCount, u.createdAt
-        FROM users u
-        LEFT JOIN applications a ON u.id = a.userId
-        GROUP BY u.id, u.username, u.createdAt
-        ORDER BY applicationCount DESC
-        LIMIT 10
-      `);
-      stats.topUsers = topUserRows.map(row => ({
-        username: row.username,
-        applicationCount: row.applicationCount,
-        memberSince: row.createdAt
-      }));
-      
-      // Recent activity (last 20 applications)
-      const [recentRows] = await db.execute(`
-        SELECT a.company, a.role, a.createdAt, u.username
-        FROM applications a
-        JOIN users u ON a.userId = u.id
-        ORDER BY a.createdAt DESC
-        LIMIT 20
-      `);
-      stats.recentActivity = recentRows.map(row => ({
-        username: row.username,
-        company: row.company,
-        role: row.role,
-        createdAt: row.createdAt
-      }));
-      
-    } else if (dbType === 'sqlite') {
-      stats.totalUsers = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
-      stats.totalApplications = db.prepare('SELECT COUNT(*) as count FROM applications').get().count;
-      stats.totalResponses = db.prepare('SELECT COUNT(*) as count FROM responses').get().count;
-      
-      // Applications by status
-      const statusRows = db.prepare(
-        'SELECT status, COUNT(*) as count FROM applications GROUP BY status ORDER BY count DESC'
-      ).all();
-      statusRows.forEach(row => {
-        stats.applicationsByStatus[row.status || 'Unknown'] = row.count;
-      });
-      
-      // Top users by applications
-      const topUserRows = db.prepare(`
-        SELECT u.username, COUNT(a.id) as applicationCount, u.createdAt
-        FROM users u
-        LEFT JOIN applications a ON u.id = a.userId
-        GROUP BY u.id, u.username, u.createdAt
-        ORDER BY applicationCount DESC
-        LIMIT 10
-      `).all();
-      stats.topUsers = topUserRows.map(row => ({
-        username: row.username,
-        applicationCount: row.applicationCount,
-        memberSince: row.createdAt
-      }));
-      
-      // Recent activity
-      const recentRows = db.prepare(`
-        SELECT a.company, a.role, a.createdAt, u.username
-        FROM applications a
-        JOIN users u ON a.userId = u.id
-        ORDER BY a.createdAt DESC
-        LIMIT 20
-      `).all();
-      stats.recentActivity = recentRows.map(row => ({
-        username: row.username,
-        company: row.company,
-        role: row.role,
-        createdAt: row.createdAt
-      }));
-      
-    } else {
-      // JSON store
-      stats.totalUsers = store.users?.length || 0;
-      stats.totalApplications = store.applications?.length || 0;
-      stats.totalResponses = store.responses?.length || 0;
-      
-      // Applications by status
-      if (store.applications) {
-        const statusCounts = {};
-        store.applications.forEach(app => {
-          const status = app.status || 'Unknown';
-          statusCounts[status] = (statusCounts[status] || 0) + 1;
-        });
-        stats.applicationsByStatus = statusCounts;
-      }
-      
-      // Top users
-      if (store.users && store.applications) {
-        const userAppCounts = {};
-        store.applications.forEach(app => {
-          userAppCounts[app.userId] = (userAppCounts[app.userId] || 0) + 1;
-        });
-        stats.topUsers = store.users.map(user => ({
-          username: user.username,
-          applicationCount: userAppCounts[user.id] || 0,
-          memberSince: user.createdAt
-        })).sort((a, b) => b.applicationCount - a.applicationCount).slice(0, 10);
-      }
-      
-      // Recent activity
-      if (store.applications && store.users) {
-        const userMap = {};
-        store.users.forEach(u => { userMap[u.id] = u.username; });
-        stats.recentActivity = store.applications
-          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-          .slice(0, 20)
-          .map(app => ({
-            username: userMap[app.userId] || 'Unknown',
-            company: app.company,
-            role: app.role,
-            createdAt: app.createdAt
-          }));
-      }
-    }
-    
-    // Add AI usage stats from tracking
-    const aiStats = readStats();
-    stats.aiCallsExtract = aiStats.aiExtractCalls || 0;
-    stats.aiCallsGenerate = aiStats.aiGenerateCalls || 0;
-    
-    res.json(stats);
-  } catch (e) {
-    console.error('Admin stats error:', e);
-    res.status(500).json({ error: 'Failed to fetch admin stats' });
-  }
-});
-
 // Start server
-initDatabase().then(() => {
-  app.listen(PORT, '0.0.0.0', () => {
+initDatabase().then(async () => {
+  if (dbType === 'mysql' && process.env.ADMIN_ENCRYPTION_KEY) {
+    try {
+      require('./admin/security').encrypt('configuration-check');
+      const [migrations]=await db.execute('SELECT name FROM vp_migrations');
+      if(migrations.length<3) throw new Error('Administration migrations incomplete');
+      administration = require('./admin/router').createRouter(db);
+    } catch (e) { console.error('Administration disabled: run admin migrations first.'); }
+  }
+  app.listen(PORT, process.env.HOST || '0.0.0.0', () => {
     console.log(`\n🚀 VitaePro server running on http://localhost:${PORT}`);
     console.log(`📊 Database: ${dbType.toUpperCase()}`);
     console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}\n`);
@@ -1753,3 +1649,6 @@ DB.createApplication = async function(data) {
     incrementStat('actions');
   }
 };
+
+// Error responses never expose SQL, credentials or stack traces.
+app.use((err,req,res,next)=>{console.error("Request failed",err.code||err.status||"internal");res.status(err.status||500).json({error:err.status?err.message:"Service temporarily unavailable"});});

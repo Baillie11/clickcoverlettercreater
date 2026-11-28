@@ -752,7 +752,7 @@
 
   async function apiRegister(username, password) {
     const r = await fetchWithTimeout(`${API_BASE}/auth/register`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password })
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password, marketingConsent: document.getElementById("marketingConsent")?.checked === true, attribution: window.vpAttribution?.() || null })
     });
     if (!r.ok) throw new Error(await r.text());
     return r.json();
@@ -4728,6 +4728,14 @@
 
     // Generate and save PDF, then clear for next one
     html2pdf().set(opt).from(el).save().then(async () => {
+      if (authToken && globalThis.crypto?.randomUUID) {
+        const documentId = crypto.randomUUID();
+        fetchWithTimeout(API_BASE + "/api/activity/cover-letter", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + authToken },
+          body: JSON.stringify({ documentId })
+        }).catch(() => {});
+      }
       // Clear the letter area for next letter
       DOM.letterArea.innerHTML = '<p class="placeholder">Drag responses here to build your letter</p>';
       appState.currentLetter.paragraphs = [];

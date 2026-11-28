@@ -1,0 +1,5 @@
+# Production source reconciliation
+
+The 28 November 2026 authenticated production backup supplied the admin application, its four migrations, privacy preferences, subscription and communications modules, and ClickSurvey handlers and workers. The server was merged against the common main revision ec48f01. The existing V2 AI Tools, draft handling, cover-letter templates and marketing source were retained. Deployed administration authentication and public file allowlisting now supersede the old public statistics endpoint. Candidate marketing consent, PDF activity and manual submission confirmation use the deployed endpoints.
+
+The cPanel host configuration, generated marketing output, secrets, backups and databases remain in the restricted production recovery set. The existing agency and letter-review database tables are preserved by the additive migration approach. Agency administration depends on reconciling the source or ownership of those legacy tables before adding delegated access. Production workers are retained as source and are not started in isolated tests.
