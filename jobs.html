@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job discovery | VitaePro</title>
+  <link rel="stylesheet" href="/career-profile.css">
+  <link rel="stylesheet" href="/jobs.css">
+  <script src="/jobs.js" defer></script>
+</head>
+<body>
+<header><nav aria-label="VitaePro">
+  <a href="/app.html">Create letter</a>
+  <a href="/career-profile.html">Career profile</a>
+  <a href="/response-library.html">Response library</a>
+  <a href="/dashboard.html">Applications</a>
+</nav></header>
+<main>
+  <h1>Job discovery</h1>
+  <p id="status" role="status">Loading…</p>
+  <a id="sign-in" href="/app.html" hidden>Sign in to VitaePro</a>
+  <div id="workspace" hidden>
+    <p id="profile-note" hidden>Save a <a href="/career-profile.html">verified career profile</a> to improve match explanations.</p>
+    <details>
+      <summary>Discovery settings</summary>
+      <form id="settings">
+        <label>Discovery mode
+          <select name="mode">
+            <option value="strict">Strict Match</option>
+            <option value="related">Related Opportunities</option>
+            <option value="explore">Explore Opportunities</option>
+          </select>
+        </label>
+        <fieldset>
+          <legend>Match thresholds</legend>
+          <div id="thresholds" class="fields"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Mandatory requirements and exclusions</legend>
+          <p>Enter multiple values separated by semicolons. Use listing labels such as Brisbane or part-time for exact checks.</p>
+          <div id="constraints" class="fields"></div>
+        </fieldset>
+        <button>Save discovery settings</button>
+        <button type="button" id="reload-settings">Reload saved settings</button>
+        <p id="settings-status" role="status"></p>
+      </form>
+    </details>
+    <details>
+      <summary>Add an advertisement</summary>
+      <form id="manual">
+        <div id="identity" class="fields"></div>
+        <label>Job description <textarea name="description" maxlength="15000" rows="5"></textarea></label>
+        <fieldset>
+          <legend>Requirements</legend>
+          <p>Enter one requirement per line.</p>
+          <div id="requirements" class="fields"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Application and work details</legend>
+          <div id="work-details" class="fields"></div>
+        </fieldset>
+        <button>Import advertisement</button>
+        <p id="manual-status" role="status"></p>
+      </form>
+    </details>
+    <details>
+      <summary>Job sources</summary>
+      <ul id="providers"></ul>
+      <button type="button" id="sync-feed" hidden>Import approved feed</button>
+      <p id="provider-status" role="status"></p>
+    </details>
+    <section aria-labelledby="results-title">
+      <h2 id="results-title">Vacancies</h2>
+      <form id="filter">
+        <div class="fields">
+          <label>Search vacancies <input name="q" maxlength="150"></label>
+          <label>View
+            <select name="view">
+              <option value="discovered">Meets discovery settings</option>
+              <option value="all">All imported vacancies</option>
+            </select>
+          </label>
+        </div>
+        <button>Find vacancies</button>
+      </form>
+      <p id="results-status" role="status"></p>
+      <div id="results"></div>
+      <button type="button" id="previous" hidden>Previous vacancies</button>
+      <button type="button" id="next" hidden>Next vacancies</button>
+    </section>
+  </div>
+</main>
+</body>
+</html>

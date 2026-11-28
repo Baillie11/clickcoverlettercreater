@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS vp_job_preferences (
+  user_id VARCHAR(255) PRIMARY KEY,
+  settings JSON NOT NULL,
+  revision INT UNSIGNED NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci

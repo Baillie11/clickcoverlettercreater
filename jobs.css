@@ -1,0 +1,7 @@
+#results article { margin: 1rem 0; padding: 1rem; background: white; border: 1px solid #cad8ce; border-radius: .65rem; }
+#results article h3 { margin: 0; overflow-wrap: anywhere; }
+#results article details { margin-top: .75rem; padding: .75rem; }
+#results article .description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pathway { overflow-wrap: anywhere; }
+.pathway a { display: inline-flex; min-height: 44px; align-items: center; margin-right: 1rem; color: #174d37; }
+fieldset p { margin-top: 0; }
