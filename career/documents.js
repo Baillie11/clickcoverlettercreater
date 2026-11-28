@@ -29,12 +29,21 @@ function filenameFrom(header) {
   return null;
 }
 
+function getCareerDocumentKey() {
+  const hex = process.env.CAREER_DOCUMENT_KEY || '';
+  return /^[a-f0-9]{64}$/i.test(hex) ? Buffer.from(hex, 'hex') : null;
+}
+
+function decryptCareerDocument(key, userId, id, contents) {
+  return transform(contents, key, Buffer.from(userId + ':' + id), true);
+}
+
 function mountDocuments(app, route, withOwner) {
   const endpoint = route + '/documents';
   const readRaw = raw({ type: 'application/octet-stream', limit: maximumSize, inflate: false });
   function documentKey(res) {
-    const hex = process.env.CAREER_DOCUMENT_KEY || '';
-    if (/^[a-f0-9]{64}$/i.test(hex)) return Buffer.from(hex, 'hex');
+    const key = getCareerDocumentKey();
+    if (key) return key;
     res.status(503).json({ error: 'Private document storage is unavailable.' });
     return null;
   }
@@ -90,7 +99,7 @@ function mountDocuments(app, route, withOwner) {
     if (!document) return res.sendStatus(404);
     const key = documentKey(res);
     if (!key) return;
-    const content = transform(document.contents, key, Buffer.from(userId + ':' + id), true);
+    const content = decryptCareerDocument(key, userId, id, document.contents);
     res.attachment(document.filename).type('application/octet-stream').set('X-Content-Type-Options', 'nosniff').send(content);
   }));
   app.delete(endpoint + '/:id', withOwner(async (req, res, pool, userId) => {
@@ -101,4 +110,4 @@ function mountDocuments(app, route, withOwner) {
   }));
 }
 
-module.exports = { mountDocuments };
+module.exports = { mountDocuments, getCareerDocumentKey, decryptCareerDocument };

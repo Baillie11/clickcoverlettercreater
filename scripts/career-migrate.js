@@ -8,7 +8,8 @@ async function migrate(pool) {
     '003-response-history.sql', '004-response-usage.sql', '005-community-examples.sql',
     '006-community-ratings.sql', '007-community-reports.sql',
     '008-job-vacancies.sql', '009-job-sources.sql', '010-job-preferences.sql',
-    '011-preparation-packages.sql', '012-preparation-versions.sql'];
+    '011-preparation-packages.sql', '012-preparation-versions.sql',
+    '013-preparation-question-kinds.sql', '014-preparation-review.sql'];
   const conn = await pool.getConnection();
   let acquired = false;
   try {

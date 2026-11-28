@@ -8,3 +8,5 @@
 #status:empty { display: none; }
 .export { display: inline-flex; min-height: 44px; align-items: center; margin: 0 .6rem; }
 [hidden] { display: none !important; }
+#package-review { margin: 1rem 0; padding: 1rem; border: 1px solid #cad8ce; border-radius: .65rem; background: white; }
+#package-review li, #attachments { overflow-wrap: anywhere; }
