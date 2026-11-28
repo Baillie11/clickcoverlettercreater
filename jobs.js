@@ -185,7 +185,7 @@
       const outcome = !info.met ? 'score below threshold' : info.eligible ? 'checks passed' : 'score met, checks pending or failed';
       thresholds.append(node('li', thresholdLabels[key] + ' ' + info.threshold + '% · ' + outcome));
     }
-    explanation.append(thresholds, node('p', 'Application preparation and automatic submission are unavailable in this workspace.'));
+    explanation.append(thresholds, node('p', 'Use these checks to review the vacancy before drafting and follow the advertised pathway to apply.'));
     if (m.hard.length) {
       explanation.append(node('h4', 'Mandatory checks'));
       const list = node('ul');
@@ -213,6 +213,9 @@
       pathways.append(row);
     }
     card.append(pathways);
+    const prepare = node('a', 'Prepare application');
+    prepare.href = '/prepare.html?vacancy=' + encodeURIComponent(job.id);
+    card.append(prepare);
     if (a.description) {
       const description = node('details');
       const content = node('p', a.description);

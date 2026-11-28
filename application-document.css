@@ -1,0 +1,7 @@
+:root { font: 11pt/1.45 Arial, sans-serif; color: #172420; background: #fff; }
+body { max-width: 52rem; margin: auto; padding: 1rem; }
+header { border-bottom: 1px solid #acbdb5; margin-bottom: 1rem; }
+button { font: inherit; min-height: 44px; padding: .5rem 1rem; background: #edf4ee; border: 1px solid #29523d; border-radius: .35rem; cursor: pointer; }
+main p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 .85rem; }
+@page { size: A4; margin: 18mm; }
+@media print { header { display: none; } body { max-width: none; padding: 0; } main { color: #000; } }

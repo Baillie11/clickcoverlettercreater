@@ -1,0 +1,10 @@
+#documents article { margin: 1rem 0; padding: clamp(1rem, 4vw, 1.6rem); border: 1px solid #cad8ce; border-radius: .65rem; background: white; }
+#documents pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+#documents textarea { font: inherit; }
+#documents details, #draft details { padding: .7rem; margin: .75rem 0; }
+#suggested label { overflow-wrap: anywhere; align-items: flex-start; padding-block: .2rem; }
+#suggested input { margin-top: .25rem; }
+#status { position: sticky; top: 0; padding: .5rem; background: #f3f6f3; z-index: 1; }
+#status:empty { display: none; }
+.export { display: inline-flex; min-height: 44px; align-items: center; margin: 0 .6rem; }
+[hidden] { display: none !important; }

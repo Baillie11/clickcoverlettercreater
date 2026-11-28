@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prepare application | VitaePro</title>
+  <link rel="stylesheet" href="/career-profile.css">
+  <link rel="stylesheet" href="/prepare.css">
+  <script src="/prepare.js" defer></script>
+</head>
+<body>
+<header><nav aria-label="VitaePro">
+  <a href="/jobs.html">Job discovery</a>
+  <a href="/career-profile.html">Career profile</a>
+  <a href="/response-library.html">Response library</a>
+</nav></header>
+<main>
+  <h1>Prepare application</h1>
+  <p id="status" role="status">Loading…</p>
+  <a id="sign-in" href="/app.html" hidden>Sign in to VitaePro</a>
+  <div id="workspace" hidden>
+    <h2 id="vacancy-title"></h2>
+    <p id="package-status"></p>
+    <p id="profile-required" hidden>Save a <a href="/career-profile.html">verified career profile</a> to prepare documents.</p>
+    <details id="requirements" hidden>
+      <summary>Requirements to check</summary>
+      <p>Check these details in your profile or with the employer. Drafts omit claims unsupported by your sources.</p>
+      <ul id="gaps"></ul>
+    </details>
+    <form id="draft">
+      <section aria-labelledby="draft-title">
+        <h2 id="draft-title">Generate tailored drafts</h2>
+        <details>
+          <summary>Choose personal responses as source material</summary>
+          <div id="suggested"></div>
+          <label class="checkbox"><input id="attest" type="checkbox"> I confirm the selected responses describe my own genuine experience.</label>
+        </details>
+        <label id="ai-label" class="checkbox" hidden><input id="ai" type="checkbox"> Send selected career excerpts and job requirements to OpenAI to rank the evidence.</label>
+        <button name="kind" value="both">Draft résumé and cover letter</button>
+        <button name="kind" value="resume">Draft résumé only</button>
+        <button name="kind" value="coverLetter">Draft cover letter only</button>
+      </section>
+    </form>
+    <div id="documents"></div>
+  </div>
+</main>
+</body>
+</html>
