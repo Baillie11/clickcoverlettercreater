@@ -4,7 +4,9 @@ const { join } = require('node:path');
 const mysql = require('mysql2/promise');
 
 async function migrate(pool) {
-  const names = ['001-career-profile.sql', '002-career-documents.sql'];
+  const names = ['001-career-profile.sql', '002-career-documents.sql',
+    '003-response-history.sql', '004-response-usage.sql', '005-community-examples.sql',
+    '006-community-ratings.sql', '007-community-reports.sql'];
   const conn = await pool.getConnection();
   let acquired = false;
   try {

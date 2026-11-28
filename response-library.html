@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Response library | VitaePro</title>
+  <link rel="stylesheet" href="/career-profile.css">
+  <script src="/response-library.js" defer></script>
+</head>
+<body>
+<header><nav aria-label="VitaePro">
+  <a href="/app.html">Create letter</a>
+  <a href="/career-profile.html">Career profile</a>
+  <a href="#personal">Personal responses</a>
+  <a href="#community">Community guides</a>
+</nav></header>
+<main>
+  <h1>Response library</h1>
+  <p id="session-status" role="status">Loading…</p>
+  <a id="signin" href="/app.html" hidden>Sign in to VitaePro</a>
+  <div id="library" hidden>
+    <h2 id="personal">Personal responses</h2>
+    <form id="personal-filter">
+      <div class="fields">
+        <label>Search personal responses <input name="q" maxlength="200"></label>
+        <label>Personal category <select name="category"><option value="">All categories</option></select></label>
+        <label>Tag or industry tag <input name="tag" maxlength="40"></label>
+        <label>Role or requirement to match <textarea name="match" maxlength="1000" rows="2"></textarea></label>
+      </div>
+      <button>Find responses</button>
+    </form>
+    <p id="personal-status" role="status"></p>
+    <div id="personal-list"></div>
+    <button type="button" id="more-personal" hidden>Next responses</button>
+
+    <form id="personal-editor">
+      <section aria-labelledby="editor-title">
+        <h3 id="editor-title">New personal response</h3>
+        <div class="fields">
+          <label>Response category <input name="category" maxlength="50" value="Experience" required></label>
+          <label>Response tags, separated by commas <input name="tags" maxlength="500"></label>
+          <label>Industry <input name="industry" maxlength="31"></label>
+        </div>
+        <label>Your genuine experience <textarea name="text" maxlength="6000" rows="6" required></textarea></label>
+        <button type="button" id="dictate" hidden>Dictate response</button>
+        <details>
+          <summary>Refine with AI</summary>
+          <label class="checkbox"><input type="checkbox" id="refine-consent"> Send this text to OpenAI for copy-editing.</label>
+          <button type="button" id="refine">Get draft</button>
+          <div id="refine-review" hidden>
+            <p>Review the wording and check the facts before using it.</p>
+            <pre id="refine-draft"></pre>
+            <button type="button" id="accept-refinement">Use draft in editor</button>
+          </div>
+        </details>
+        <button id="save-personal">Save personal response</button>
+        <button type="button" id="clear-personal">Start a new response</button>
+        <p id="editor-status" role="status"></p>
+      </section>
+    </form>
+    <h2 id="community">Community writing guides</h2>
+    <p>Use these guides to structure your own experiences. Contributions are reviewed before publication.</p>
+    <form id="community-filter">
+      <div class="fields">
+        <label>Search community guides <input name="q" maxlength="150"></label>
+        <label>Guide category <input name="category" maxlength="50"></label>
+        <label>Guide industry <input name="industry" maxlength="80"></label>
+        <label>Guide tag <input name="tag" maxlength="40"></label>
+      </div>
+      <button>Find guides</button>
+    </form>
+    <p id="community-status" role="status"></p>
+    <div id="community-list"></div>
+    <button type="button" id="more-community" hidden>Next guides</button>
+    <form id="contribution">
+      <section aria-labelledby="contribution-title">
+        <h3 id="contribution-title">Contribute a writing guide</h3>
+        <p>Describe a structure or prompting questions. Remove names, employer details, contact information and personal claims.</p>
+        <div class="fields">
+          <label>Guide title <input name="title" maxlength="120" required></label>
+          <label>Contribution category <input name="category" maxlength="50" required></label>
+          <label>Contribution industry <input name="industry" maxlength="80"></label>
+          <label>Contribution tags, separated by commas <input name="tags" maxlength="500"></label>
+        </div>
+        <label>Writing guidance <textarea name="body" rows="5" maxlength="3000" required></textarea></label>
+        <label class="checkbox"><input type="checkbox" name="consent" required> I consent to publishing this guide anonymously after review and confirm it has no identifying details or personal claims.</label>
+        <button>Send for moderation</button>
+        <p id="contribution-status" role="status"></p>
+      </section>
+    </form>
+    <h3>My contributions</h3>
+    <div id="contributions"></div>
+  </div>
+</main>
+</body>
+</html>

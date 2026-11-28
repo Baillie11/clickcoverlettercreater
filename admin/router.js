@@ -28,6 +28,11 @@ function createRouter(pool) {
   router.post("/api/reset-password", recovery.reset);
   router.get(["/forgot-password", "/reset-password"], (req,res) => res.sendFile(path.join(__dirname,"public/password-reset.html")));
   router.use("/api", auth.requireAdmin);
+  require("../library/community").mountModeration(router, pool, auth);
+  router.get("/community", (req, res, next) => {
+    if (!require("./security").token(req)) return res.redirect("/dashboard/login");
+    auth.requireAdmin(req, res, () => auth.permit("super", "administrator")(req, res, next));
+  }, (_req, res) => res.sendFile(path.join(__dirname, "public/community.html")));
   router.get("/api/session", (req, res) =>
     res.json({
       email: req.admin.email,

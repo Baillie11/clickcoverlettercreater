@@ -454,19 +454,25 @@
   }
 
   // Local Storage Management
+  function responseCacheKey() {
+    if (!localStorage.getItem('authToken')) return 'responses:guest';
+    try {
+      const user = JSON.parse(localStorage.getItem('authUser'));
+      return user?.id ? 'responses:' + user.id : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function cacheResponses(key = responseCacheKey()) {
+    if (key) localStorage.setItem(key, JSON.stringify(appState.responses));
+  }
+
   async function loadAppState() {
     try {
-      // Data version check - force reload from DB if version changed
-      const DATA_VERSION = '3'; // Increment this to force reload from database
-      const currentVersion = localStorage.getItem('dataVersion');
-      if (currentVersion !== DATA_VERSION) {
-        console.log('Data version changed, clearing cached responses');
-        localStorage.removeItem('responses'); // Clear only responses cache
-        localStorage.setItem('dataVersion', DATA_VERSION);
-      }
-      
       const savedProfile = localStorage.getItem('userProfile');
-      const savedResponses = localStorage.getItem('responses');
+      const cacheKey = responseCacheKey();
+      const savedResponses = cacheKey ? localStorage.getItem(cacheKey) : null;
       const savedResume = localStorage.getItem('resumeData');
       const savedSettings = localStorage.getItem('appSettings');
       let savedAiResponses = [];
@@ -476,7 +482,7 @@
       }
       
       if (savedResponses) {
-        appState.responses = JSON.parse(savedResponses);
+        appState.responses = JSON.parse(savedResponses).filter(response => response.category !== "crowd");
         savedAiResponses = appState.responses.filter(r => r.category === 'ai');
       } else {
         // First time - seed with default responses
@@ -509,7 +515,7 @@
         
         if (dbResponses && dbResponses.length) {
           allResponses = dbResponses
-            .filter(r => r.category !== 'ai') // Filter out AI responses - they should never be in DB
+            .filter(r => r.category !== 'ai' && r.category !== 'crowd') // Filter out AI responses - they should never be in DB
             .map(r => ({
               id: r.id,
               text: r.text,
@@ -519,34 +525,12 @@
               tags: r.tags || [],
               createdAt: r.createdAt || null
             }));
-        } else {
-          // DB empty: seed it with current in-memory responses (excluding AI)
-          const nonAiResponses = (appState.responses || []).filter(r => r.category !== 'ai');
-          await persistAllResponsesToDb(nonAiResponses);
         }
         
-        // Also fetch crowd-sourced responses from other users
-        try {
-          const crowdList = await apiGetCrowdResponses();
-          if (Array.isArray(crowdList)) {
-            const crowdResponses = crowdList.map(r => ({
-              id: r.id,
-              text: r.text,
-              category: 'crowd', // Force crowd category
-              userCreated: false, // Not editable by current user
-              source: r.source || 'crowd',
-              tags: r.tags || [],
-              createdAt: r.createdAt || null
-            }));
-            allResponses = allResponses.concat(crowdResponses);
-          }
-        } catch (e) {
-          console.warn('Unable to fetch crowd-sourced responses:', e.message || e);
-        }
-        
+        if (cacheKey !== responseCacheKey()) return;
         appState.responses = allResponses.concat(savedAiResponses);
         // Cache to localStorage as well
-        localStorage.setItem('responses', JSON.stringify(appState.responses));
+        cacheResponses();
       } catch (e) {
         // Backend offline - continue using local storage
         console.warn('Responses DB not available, using local storage cache.');
@@ -560,7 +544,7 @@
   function saveAppState() {
     try {
       localStorage.setItem('userProfile', JSON.stringify(appState.profile));
-      localStorage.setItem('responses', JSON.stringify(appState.responses));
+      cacheResponses();
         // Load auth from storage
         try {
           authToken = localStorage.getItem('authToken') || null;
@@ -577,13 +561,6 @@
 
   function seedDefaultResponses() {
     const defaultResponses = [
-      // Crowd Sourced
-      { id: 'crowd1', text: 'I am writing to express my strong interest in the position at your company. With my background and experience, I believe I would be a valuable addition to your team.', category: 'crowd', userCreated: false },
-      { id: 'crowd2', text: 'Having researched your company extensively, I am impressed by your commitment to innovation and excellence. I am excited about the opportunity to contribute to your continued success.', category: 'crowd', userCreated: false },
-      { id: 'crowd3', text: 'My experience in the field has equipped me with the skills and knowledge necessary to excel in this role. I am confident that my background aligns well with your requirements.', category: 'crowd', userCreated: false },
-      { id: 'crowd4', text: 'I am particularly drawn to this opportunity because it combines my passion for the industry with the chance to work for a company that shares my values and vision.', category: 'crowd', userCreated: false },
-      { id: 'crowd5', text: 'Thank you for considering my application. I look forward to the opportunity to discuss how my skills and experience can contribute to your team\'s success.', category: 'crowd', userCreated: false },
-      
       // AI Generated
       { id: 'ai1', text: 'As a results-driven professional with a proven track record of success, I am excited to bring my expertise to your dynamic organization and contribute to achieving your strategic objectives.', category: 'ai', userCreated: false },
       { id: 'ai2', text: 'Your company\'s reputation for fostering innovation and professional growth aligns perfectly with my career aspirations, making this an ideal opportunity for mutual benefit.', category: 'ai', userCreated: false },
@@ -641,9 +618,7 @@
 
   // Backend API (local) for persisting user responses
   // Use environment variable or fallback to same-origin (empty string)
-  const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-    ? 'http://localhost:3050'
-    : (window.ENV_API_BASE !== undefined ? window.ENV_API_BASE : '');
+  const API_BASE = window.ENV_API_BASE || (window.location.protocol === 'file:' ? 'http://localhost:3050' : '');
   let authToken = null;
   const API_TIMEOUT_MS = 3000;
   let apiHealthy = null; // null=unknown, true=ok, false=down
@@ -769,34 +744,6 @@
     try { await fetchWithTimeout(`${API_BASE}/auth/logout`, { method: 'POST', headers: apiHeaders() }); } catch {}
   }
 
-  async function apiGetCrowdResponses() {
-    const healthy = await apiHealthCheck();
-    if (!healthy) throw new Error('API offline');
-    const r = await fetchWithTimeout(`${API_BASE}/responses/crowd`, { headers: apiHeaders() });
-    if (!r.ok) throw new Error(`GET crowd failed ${r.status}`);
-    const list = await r.json();
-    return Array.isArray(list) ? list : [];
-  }
-
-  async function apiGetUserPreferences() {
-    const healthy = await apiHealthCheck();
-    if (!healthy) throw new Error('API offline');
-    const r = await fetchWithTimeout(`${API_BASE}/user/preferences`, { headers: apiHeaders() });
-    if (!r.ok) throw new Error(`GET preferences failed ${r.status}`);
-    return await r.json();
-  }
-
-  async function apiUpdateUserPreferences(preferences) {
-    const healthy = await apiHealthCheck();
-    if (!healthy) throw new Error('API offline');
-    const r = await fetchWithTimeout(`${API_BASE}/user/preferences`, {
-      method: 'PUT',
-      headers: apiHeaders(),
-      body: JSON.stringify(preferences)
-    });
-    if (!r.ok) throw new Error(`PUT preferences failed ${r.status}`);
-    return await r.json();
-  }
 
   async function syncResponsesFromDb() {
     try {
@@ -806,7 +753,7 @@
       
       if (Array.isArray(list)) {
         allResponses = list
-          .filter(r => r.category !== 'ai') // Don't sync AI responses from DB
+          .filter(r => r.category !== 'ai' && r.category !== 'crowd') // Don't sync AI responses from DB
           .map(r => ({
             id: r.id,
             text: r.text,
@@ -818,27 +765,8 @@
           }));
       }
       
-      // Get crowd-sourced responses from other users
-      try {
-        const crowdList = await apiGetCrowdResponses();
-        if (Array.isArray(crowdList)) {
-          const crowdResponses = crowdList.map(r => ({
-            id: r.id,
-            text: r.text,
-            category: 'crowd', // Force crowd category
-            userCreated: false, // Not editable by current user
-            source: r.source || 'crowd',
-            tags: r.tags || [],
-            createdAt: r.createdAt || null
-          }));
-          allResponses = allResponses.concat(crowdResponses);
-        }
-      } catch (e) {
-        console.warn('Unable to fetch crowd-sourced responses:', e.message || e);
-      }
-      
       appState.responses = allResponses;
-      localStorage.setItem('responses', JSON.stringify(appState.responses));
+      cacheResponses();
       renderResponses();
     } catch (e) {
       alert('Unable to sync from database. Is the server running?');
@@ -862,24 +790,6 @@
     if (DOM.themeToggleBtn) DOM.themeToggleBtn.textContent = dark ? 'â˜€ï¸' : 'ðŸŒ™';
   }
 
-  async function persistAllResponsesToDb(responses) {
-    try {
-      const healthy = await apiHealthCheck();
-      if (!healthy) throw new Error('API offline');
-    } catch {
-      return; // Silently skip if API down
-    }
-    for (const resp of responses) {
-      try {
-        await apiCreateResponse(resp);
-      } catch (e) {
-        // Ignore duplicates, log others
-        if (!String(e.message || '').includes('409')) {
-          console.warn('Persist create failed for', resp.id, e.message || e);
-        }
-      }
-    }
-  }
 
   function loadUserProfile() {
     if (DOM.firstName) DOM.firstName.value = appState.profile.firstName || '';
@@ -2192,7 +2102,7 @@
   // Track visibility state of response categories
   let categoryVisibility = {
     user: true,
-    crowd: true,
+
     ai: true
   };
   
@@ -2234,12 +2144,7 @@
         </select>
       </span>
     </h3>`;
-    DOM.categoryCrowd.innerHTML = `<h3>
-      <span class="category-title">Crowd Sourced</span>
-      <span class="category-actions">
-        <button type="button" id="toggleCrowdBtn" class="toggle-category-btn" title="${categoryVisibility.crowd ? 'Hide' : 'Show'}">${categoryVisibility.crowd ? '▼' : '▶'}</button>
-      </span>
-    </h3>`;
+    DOM.categoryCrowd.innerHTML = '<h3><a href="/response-library.html#community">Community writing guides</a></h3>';
     DOM.categoryAi.innerHTML = `<h3>
       <span class="category-title">AI Generated</span>
       <span class="category-actions">
@@ -2263,17 +2168,15 @@
     
     // Re-attach event listeners for toggle buttons
     const toggleUserBtn = document.getElementById('toggleUserBtn');
-    const toggleCrowdBtn = document.getElementById('toggleCrowdBtn');
     const toggleAiBtn = document.getElementById('toggleAiBtn');
     if (toggleUserBtn) toggleUserBtn.addEventListener('click', () => toggleCategoryVisibility('user'));
-    if (toggleCrowdBtn) toggleCrowdBtn.addEventListener('click', () => toggleCategoryVisibility('crowd'));
     if (toggleAiBtn) toggleAiBtn.addEventListener('click', () => toggleCategoryVisibility('ai'));
 
     // Sort responses based on current sort order
     const sortedResponses = [...appState.responses].sort((a, b) => {
       // Only apply date sorting to user-created responses
-      const aIsUser = a.category === 'user';
-      const bIsUser = b.category === 'user';
+      const aIsUser = (a.userCreated || a.category === "user");
+      const bIsUser = (b.userCreated || b.category === "user");
       
       if (aIsUser && bIsUser && userResponsesSortOrder.startsWith('date-')) {
         // Date sorting for user responses
@@ -2324,7 +2227,6 @@
 
     // Track if any responses were added to each category
     let hasUserResponses = false;
-    let hasCrowdResponses = false;
     let hasAiResponses = false;
     
     sortedResponses.forEach(response => {
@@ -2333,16 +2235,11 @@
       
       const responseEl = createResponseElement(response);
       
-      if (response.category === 'user') {
+      if (response.userCreated || response.category === 'user') {
         if (categoryVisibility.user) {
           DOM.categoryUser.appendChild(responseEl);
         }
         hasUserResponses = true;
-      } else if (response.category === 'crowd') {
-        if (categoryVisibility.crowd) {
-          DOM.categoryCrowd.appendChild(responseEl);
-        }
-        hasCrowdResponses = true;
       } else if (response.category === 'ai') {
         if (categoryVisibility.ai) {
           DOM.categoryAi.appendChild(responseEl);
@@ -2366,7 +2263,7 @@
 
   function createResponseElement(response) {
     const responseEl = document.createElement('div');
-    responseEl.className = `response ${response.category}`;
+    responseEl.className = response.userCreated ? "response user" : `response ${response.category}`;
     responseEl.draggable = true;
     responseEl.dataset.responseId = response.id;
     
@@ -2411,8 +2308,8 @@
       controlsEl.appendChild(editBtn);
       controlsEl.appendChild(deleteBtn);
       responseEl.appendChild(controlsEl);
-    } else if (response.category === 'crowd' || response.category === 'ai') {
-      // Add "Copy & Edit" button for crowd and AI responses
+    } else if (response.category === 'ai') {
+      // Add "Copy & Edit" for AI responses
       const controlsEl = document.createElement('div');
       controlsEl.className = 'response-controls';
       
@@ -2428,6 +2325,17 @@
       responseEl.appendChild(controlsEl);
     }
     
+    if (response.userCreated) {
+      const insert = document.createElement('button');
+      insert.type = 'button';
+      insert.textContent = 'Add to letter';
+      insert.addEventListener('click', event => {
+        event.stopPropagation();
+        addParagraphToLetter(response.id);
+      });
+      responseEl.appendChild(insert);
+    }
+
     // Add drag event listeners
     responseEl.addEventListener('dragstart', (e) => {
       e.dataTransfer.setData('text/plain', response.id);
@@ -2738,7 +2646,7 @@
 
   function addParagraphToLetter(responseId, customText) {
     const response = appState.responses.find(r => r.id === responseId);
-    if (!response) return;
+    if (!response || response.category === "crowd") return;
     
     // Remove placeholder if it exists
     const placeholder = DOM.letterArea.querySelector('.placeholder');
@@ -3002,7 +2910,7 @@
       if (DOM.refNumber) DOM.refNumber.value = '';
       
       // Clear all AI Generated responses
-      appState.responses = appState.responses.filter(r => r.category !== 'ai');
+      appState.responses = appState.responses.filter(r => r.category !== 'ai' && r.category !== 'crowd');
       saveAppState();
       renderResponses();
       
@@ -3082,6 +2990,15 @@
       console.log('✅ Application saved successfully:', result);
       appState.currentLetter.applicationId = applicationId;
       saveCurrentLetter();
+      const responseIds = [...new Set(appState.currentLetter.paragraphs
+        .map(item => typeof item === 'string' ? item : item.responseId)
+        .filter(id => appState.responses.some(response => response.id === id && response.userCreated)))];
+      if (responseIds.length) {
+        await fetchWithTimeout(API_BASE + '/api/response-library/personal/usage', {
+          method: 'POST', headers: apiHeaders(),
+          body: JSON.stringify({ applicationId, responseIds })
+        }).catch(() => {});
+      }
 
       if (!silent) alert(`✅ Application saved: ${company} - ${jobTitle}\n\nYou can view this in your Dashboard!`);
       
@@ -4457,7 +4374,7 @@
       // Add to in-memory state only
       appState.responses.push(newResponse);
       // Update local storage
-      localStorage.setItem('responses', JSON.stringify(appState.responses));
+      cacheResponses();
       return;
     }
 
@@ -4747,7 +4664,7 @@
       DOM.refNumber.value = '';
       
       // Clear all AI Generated responses
-      appState.responses = appState.responses.filter(r => r.category !== 'ai');
+      appState.responses = appState.responses.filter(r => r.category !== 'ai' && r.category !== 'crowd');
       saveAppState();
       renderResponses();
       
@@ -5308,7 +5225,10 @@
     appState.authUser = null;
     localStorage.removeItem('authToken');
     localStorage.removeItem('authUser');
+    appState.responses = [];
+    await loadAppState();
     updateAuthUI();
+    renderResponses();
   }
 
   // Company Names Management
@@ -5352,38 +5272,6 @@
     });
   }
 
-  async function loadUserPreferences() {
-    const checkbox = document.getElementById('shareResponsesCheckbox');
-    if (!checkbox) return; // Not on profile page
-    
-    try {
-      const prefs = await apiGetUserPreferences();
-      checkbox.checked = prefs.shareResponses !== 0; // Default to true (1)
-    } catch (e) {
-      console.warn('Could not load preferences:', e.message || e);
-      checkbox.checked = true; // Default to sharing enabled
-    }
-  }
-
-  async function saveUserPreferences() {
-    const checkbox = document.getElementById('shareResponsesCheckbox');
-    if (!checkbox) return;
-    
-    try {
-      await apiUpdateUserPreferences({ shareResponses: checkbox.checked });
-      console.log('Preferences saved');
-    } catch (e) {
-      console.warn('Could not save preferences:', e.message || e);
-    }
-  }
-
-  function setupSharingPreferenceListener() {
-    const checkbox = document.getElementById('shareResponsesCheckbox');
-    if (!checkbox) return;
-    
-    checkbox.addEventListener('change', saveUserPreferences);
-  }
-
   async function initializeApp() {
     initializeDOM();
     await loadAppState();
@@ -5399,9 +5287,6 @@
     setupResumeUpload();
     setupEventListeners();
     
-    // Load and setup sharing preferences (profile page only)
-    await loadUserPreferences();
-    setupSharingPreferenceListener();
     
     // Initialize company names dropdown
     updateCompanyDatalist();

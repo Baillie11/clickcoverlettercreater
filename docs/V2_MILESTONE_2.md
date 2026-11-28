@@ -1,0 +1,15 @@
+# Milestone 2 response library
+
+The candidate navigation opens /response-library.html. Personal responses use the existing owner-scoped responses table, including legacy items. The builder reads those same records and offers a touch-friendly Add to letter control. The library adds category, tags, an industry tag, search, version review, and usage history. A usage entry means the response was included when the candidate saved an application, counted once for that application. Search can rank the candidate's own responses by the percentage of context terms present in the response, category or tags. This is lexical matching. Automatic recommendations from discovered vacancies depend on Milestone 3.
+
+An unfinished personal edit is saved on the current device under the candidate's account. Save writes the response to MariaDB. Dictation is optional and uses browser speech recognition when supported. AI copy-editing requires consent and returns a reviewable draft. The candidate chooses whether to copy it into the editor and save it.
+
+Community contributions are separate writing guides, with per-guide consent. Private builder responses never become contributions. The submission guard blocks obvious contact details, links and first-person narratives. A moderator must also check for identifying details and personal claims before approval. Published responses omit contributor details. Guides can be searched, rated, reported and withdrawn. The administration console at /dashboard/community handles approvals, removal and report dismissal with existing admin permissions, CSRF validation and audit logging. The library and builder have no path to turn community guides into personal response text or AI evidence.
+
+The legacy crowd API now returns an empty list. The previous broad sharing setting is retired. Server-backed private responses remain accessible. Old unscoped browser caches remain on the device and are excluded from automatic synchronisation because they may contain another user's responses. New builder caches are account-scoped.
+
+## Isolated migration and verification
+
+Use the same local migration command as Milestone 1. Five new checksummed migrations add version, usage, moderation, rating and report records without rewriting the legacy tables. Rehearse rollback using the code and retained additive tables. Keep the pre-Milestone 2 crowd-sharing behaviour disabled in any future rollout rollback.
+
+The isolated drill restores the production backup to localhost MariaDB 11.4.14, reapplies migrations, and verifies all 28 original table checksums after startup. It exercises owner checks, legacy builder reuse, versioning, idempotent usage, consent, duplicate detection, anonymous publication, moderator permissions, ratings, reporting and withdrawal. Chromium runs the candidate workflow at 390 px and 1280 px. AI responses and speech recognition are simulated during tests. Production credentials, workers and external providers are excluded from the test runtime.

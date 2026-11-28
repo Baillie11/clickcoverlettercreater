@@ -434,7 +434,7 @@ app.use((req, res, next) => {
 
 // Serve static files
 // Only browser assets are public; never serve repository source, exports or databases.
-const publicFiles = new Set(['index.html','app.html','profile.html','career-profile.html','career-profile.css','career-profile.js','ai-tools.html','dashboard.html','dashboard.js','script.js','styles.css','env.js','favicon.svg','coverLetterTemplates.js','privacy-preferences.js','file_00000000c0b072099e9e36002c00a3d1.png']);
+const publicFiles = new Set(['index.html','app.html','profile.html','career-profile.html','career-profile.css','career-profile.js','response-library.html','response-library.js','ai-tools.html','dashboard.html','dashboard.js','script.js','styles.css','env.js','favicon.svg','coverLetterTemplates.js','privacy-preferences.js','file_00000000c0b072099e9e36002c00a3d1.png']);
 let administration = null;
 app.post('/dashboard/integrations/clicksurvey',(req,res,next)=>administration ? require('./admin/clicksurvey').webhook(db)(req,res,next) : res.status(503).json({error:'Integration unavailable'}));
 app.use('/dashboard', (req,res,next) => administration ? administration(req,res,next) : res.status(503).json({error:'Administration requires configured MySQL migrations and ADMIN_ENCRYPTION_KEY'}));
@@ -645,30 +645,6 @@ const DB = {
       }
     } else {
       return store.responses.filter(r => r.userId === userId && (!category || r.category === category));
-    }
-  },
-
-  async getCrowdResponses(userId) {
-    if (dbType === 'mysql') {
-      const [rows] = await db.execute(`
-        SELECT r.* FROM responses r
-        INNER JOIN users u ON r.userId = u.id
-        WHERE u.shareResponses = 1 AND r.userId != ? AND r.userCreated = 1
-        ORDER BY r.createdAt DESC
-        LIMIT 100
-      `, [userId]);
-      return rows;
-    } else if (dbType === 'sqlite') {
-      return db.prepare(`
-        SELECT r.* FROM responses r
-        INNER JOIN users u ON r.userId = u.id
-        WHERE u.shareResponses = 1 AND r.userId != ? AND r.userCreated = 1
-        ORDER BY r.createdAt DESC
-        LIMIT 100
-      `).all(userId);
-    } else {
-      const sharingUsers = store.users.filter(u => (u.shareResponses ?? 1) === 1 && u.id !== userId).map(u => u.id);
-      return store.responses.filter(r => r.userCreated && sharingUsers.includes(r.userId)).slice(0, 100);
     }
   },
 
@@ -1012,6 +988,11 @@ async function getUserFromAuth(req) {
 }
 
 require('./admin/customer').mount(app,()=>administration ? db : null,getUserFromAuth);
+require('./library').mountLibrary(app, {
+  getPool: () => dbType === 'mysql' ? db : null,
+  authenticate: getUserFromAuth,
+  getAI: () => aiQuotaExceeded ? null : openai
+});
 require('./career/profile').mount(app, {
   getPool: () => dbType === 'mysql' ? db : null,
   authenticate: getUserFromAuth,
@@ -1264,16 +1245,8 @@ app.get('/responses', async (req, res) => {
 });
 
 app.get('/responses/crowd', async (req, res) => {
-  const auth = await getUserFromAuth(req);
-  if (!auth) return res.status(401).json({ error: 'Unauthorized' });
-  
-  try {
-    const rows = await DB.getCrowdResponses(auth.user.id);
-    res.json(rows.map(rowToResponse));
-  } catch (e) {
-    console.error('Get crowd responses error:', e);
-    res.status(500).json({ error: 'Failed to fetch crowd-sourced responses' });
-  }
+  if (!await getUserFromAuth(req)) return res.status(401).json({ error: 'Unauthorized' });
+  res.json([]);
 });
 
 app.post('/responses', async (req, res) => {
@@ -1301,10 +1274,22 @@ app.put('/responses/:id', async (req, res) => {
   const { text, category, userCreated, source, tags } = req.body || {};
   
   try {
+    if (dbType === 'mysql' && userCreated === true && typeof text === 'string' && typeof category === 'string' && Array.isArray(tags)) {
+      const personal = require('./library/personal');
+      try {
+        await personal.updatePersonal(db, auth.user.id, id, personal.checkPersonalInput({ text, category, tags }));
+        const [[updated]] = await db.execute('SELECT * FROM responses WHERE id=? AND userId=?', [id, auth.user.id]);
+        if (!updated) return res.status(404).json({ error: 'Not found' });
+        return res.json(rowToResponse(updated));
+      } catch (error) {
+        if (error.code !== 'ER_NO_SUCH_TABLE') throw error;
+      }
+    }
     const updated = await DB.updateResponse(id, auth.user.id, { text, category, userCreated, source, tags });
     if (!updated) return res.status(404).json({ error: 'Not found' });
     res.json(rowToResponse(updated));
   } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
     console.error('Update response error:', e);
     res.status(500).json({ error: 'Failed to update response' });
   }
@@ -1316,10 +1301,22 @@ app.delete('/responses/:id', async (req, res) => {
   const { id } = req.params;
   
   try {
+    if (dbType === 'mysql') {
+      const [[response]] = await db.execute('SELECT userCreated FROM responses WHERE id=? AND userId=?', [id, auth.user.id]);
+      if (response?.userCreated) {
+        try {
+          await require('./library/personal').deletePersonal(db, auth.user.id, id);
+          return res.json({ ok: true });
+        } catch (error) {
+          if (error.code !== 'ER_NO_SUCH_TABLE') throw error;
+        }
+      }
+    }
     const deleted = await DB.deleteResponse(id, auth.user.id);
     if (!deleted) return res.status(404).json({ error: 'Not found' });
     res.json({ ok: true });
   } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
     console.error('Delete response error:', e);
     res.status(500).json({ error: 'Failed to delete response' });
   }

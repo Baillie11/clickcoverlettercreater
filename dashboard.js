@@ -12,9 +12,7 @@
   const STORAGE_KEY = 'coverLetterApplications';
 
   // API Configuration (from main app)
-  const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-    ? 'http://localhost:3050'
-    : (window.ENV_API_BASE !== undefined ? window.ENV_API_BASE : '');
+  const API_BASE = window.ENV_API_BASE || (window.location.protocol === 'file:' ? 'http://localhost:3050' : '');
   const API_TIMEOUT_MS = 3000;
   let authToken = null;
   let apiHealthy = null;
