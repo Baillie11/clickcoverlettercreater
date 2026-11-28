@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS vp_career_documents (
+  user_id VARCHAR(64) NOT NULL,
+  id CHAR(36) NOT NULL,
+  filename VARCHAR(200) NOT NULL,
+  byte_length INT UNSIGNED NOT NULL,
+  contents MEDIUMBLOB NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id, id)
+) ENGINE=InnoDB

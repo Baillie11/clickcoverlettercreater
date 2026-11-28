@@ -152,7 +152,7 @@
 
   function normalizeApplication(app) {
     const normalized = { ...app };
-    normalized.status = !normalized.status || normalized.status === 'Draft' ? 'Applied' : normalized.status;
+    normalized.status = normalized.status || 'Draft';
     if (isLegacyJobInfoNotes(normalized.notes)) {
       normalized.notes = '';
     }
@@ -278,7 +278,7 @@
           id: generateId(),
           company: letter.jobInfo?.companyName || 'Unknown Company',
           role: letter.jobInfo?.roleTitle || 'Unknown Role',
-          status: 'Applied', // Default status for migrated letters (assumed already applied)
+          status: 'Draft',
           notes: '',
           date: letter.savedAt ? new Date(letter.savedAt).toISOString() : new Date().toISOString(),
           paragraphs: paragraphTexts,
@@ -526,6 +526,7 @@
         <td>${escapeCell((app.notes || '').substring(0, 50))}${app.notes && app.notes.length > 50 ? '...' : ''}</td>
         <td>
           <div class="app-actions">
+            ${authToken && app.status !== "Applied" ? `<button type="button" class="app-action-btn confirm-submission" data-id="${escapeCell(app.id)}">Confirm submitted</button>` : ""}
             <button type="button" class="app-action-btn edit-app" data-id="${escapeCell(app.id)}">✏️ Edit</button>
             <button type="button" class="app-action-btn delete delete-app" data-id="${escapeCell(app.id)}">🗑️ Delete</button>
           </div>
@@ -533,6 +534,25 @@
       </tr>
     `).join('');
 
+    tbody.querySelectorAll('.confirm-submission').forEach(button => {
+      button.addEventListener('click', async () => {
+        if (!confirm('Confirm you submitted this application?')) return;
+        button.disabled = true;
+        try {
+          const response = await fetchWithTimeout(API_BASE + '/applications/' + encodeURIComponent(button.dataset.id) + '/confirm-submission', {
+            method: 'POST', headers: apiHeaders(), body: JSON.stringify({ confirmed: true })
+          });
+          if (!response.ok) throw new Error('Confirmation failed');
+          const application = applications.find(item => item.id === button.dataset.id);
+          if (application) application.status = "Applied";
+          refreshDashboard();
+        } catch {
+          alert('Submission confirmation could not be saved.');
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
     // Attach event listeners
     tbody.querySelectorAll('.edit-app').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -615,7 +635,7 @@
 
     document.getElementById('editAppCompany').textContent = app.company || 'N/A';
     document.getElementById('editAppRole').textContent = app.role || 'N/A';
-    document.getElementById('editAppStatus').value = app.status || 'Applied';
+    document.getElementById('editAppStatus').value = app.status || 'Draft';
     document.getElementById('editAppNotes').value = app.notes || '';
 
     const modal = document.getElementById('editApplicationModal');
@@ -653,7 +673,7 @@
       formatDate(app.date),
       app.company || '',
       app.role || '',
-      app.status || 'Applied',
+      app.status || 'Draft',
       (app.notes || '').replace(/"/g, '""') // Escape quotes
     ]);
 
@@ -878,13 +898,13 @@
 
   // Expose functions for integration with main app
   window.DashboardAPI = {
-    addApplication: function(company, role, status = 'Applied', paragraphs = [], notes = '') {
+    addApplication: function(company, role, status = 'Draft', paragraphs = [], notes = '') {
       const app = {
         id: generateId(),
         company: company,
         role: role,
-        status: status || 'Applied',
-        notes: '', // Always blank for new applications
+        status: status || 'Draft',
+        notes,
         date: new Date().toISOString(),
         paragraphs: paragraphs,
         timeSpent: 0

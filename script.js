@@ -3057,14 +3057,12 @@
         id: applicationId,
         company: company,
         role: jobTitle,
-        status: 'Applied',
-        notes: '',
+        ...(!isUpdate ? { status: 'Draft' } : {}),
         date: new Date().toISOString(),
         paragraphs: JSON.stringify(paragraphTexts),  // Store as JSON string for database
         timeSpent: 0
       };
 
-      console.log('Saving application with data:', draftData);
       
       const response = await fetch(isUpdate ? `/applications/${encodeURIComponent(applicationId)}` : '/applications', {
         method: isUpdate ? 'PUT' : 'POST',

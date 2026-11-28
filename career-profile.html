@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Master Career Profile | VitaePro</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/career-profile.css">
+  <script src="/career-profile.js" defer></script>
+</head>
+<body>
+  <header>
+    <nav aria-label="VitaePro">
+      <a href="/app.html">VitaePro</a>
+      <a href="/profile.html">Personal details</a>
+      <a href="/dashboard.html">Applications</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Master Career Profile</h1>
+    <p id="status" role="status" aria-live="polite">Loading your profile…</p>
+    <a id="signin" href="/app.html" hidden>Sign in to VitaePro</a>
+    <form id="career-form" hidden>
+      <details class="import">
+        <summary>Import résumé details</summary>
+        <p>Use the résumé already parsed on this device, upload a plain-text résumé, or paste its text. Remove contact and reference details before sending it for extraction.</p>
+        <button type="button" id="use-local">Use résumé from this device</button>
+        <label>Plain-text résumé <input type="file" id="resume-file" accept=".txt,text/plain"></label>
+        <label>Résumé text <textarea id="resume-text" maxlength="18000" rows="6"></textarea></label>
+        <label class="checkbox"><input type="checkbox" id="ai-consent"> Send this résumé text to OpenAI to extract draft profile details.</label>
+        <button type="button" id="extract">Extract for review</button>
+        <section id="review" hidden aria-labelledby="review-title">
+          <h2 id="review-title">Review extracted details</h2>
+          <p>Select the details you want to copy into the editable form. Selected fields replace their corresponding text.</p>
+          <div id="draft"></div>
+          <button type="button" id="apply-import">Copy selected details</button>
+        </section>
+      </details>
+      <section aria-labelledby="identity-title">
+        <h2 id="identity-title">Contact information</h2>
+        <button type="button" id="use-contact">Use contact details from this device</button>
+        <div class="fields" id="identity"></div>
+      </section>
+      <section aria-labelledby="career-title">
+        <h2 id="career-title">Experience and qualifications</h2>
+        <div class="fields" id="career"></div>
+      </section>
+      <section aria-labelledby="direction-title">
+        <h2 id="direction-title">Career directions</h2>
+        <div id="directions"></div>
+        <button type="button" id="add-direction">Add career direction</button>
+      </section>
+      <section aria-labelledby="preferences-title">
+        <h2 id="preferences-title">Employment preferences</h2>
+        <div class="fields" id="preferences"></div>
+        <label>Discovery mode
+          <select name="preferences.discoveryMode">
+            <option value="strict">Strict Match</option>
+            <option value="related">Related Opportunities</option>
+            <option value="explore">Explore Opportunities</option>
+          </select>
+        </label>
+      </section>
+      <section aria-labelledby="documents-title">
+        <h2 id="documents-title">Private documents</h2>
+        <ul id="uploaded-documents"></ul>
+        <label>PDF, DOCX or TXT up to 5 MB <input type="file" id="document-file" accept=".pdf,.docx,.txt"></label>
+        <button type="button" id="upload-document">Upload document</button>
+        <p id="document-status" role="status" aria-live="polite"></p>
+      </section>
+      <section class="save">
+        <label class="checkbox"><input type="checkbox" id="verified" required> I’ve reviewed these details and confirm they are accurate.</label>
+        <button type="submit" id="save">Save verified profile</button>
+        <button type="button" id="reload">Reload saved profile</button>
+        <p id="save-status" role="status" aria-live="polite"></p>
+      </section>
+    </form>
+  </main>
+</body>
+</html>

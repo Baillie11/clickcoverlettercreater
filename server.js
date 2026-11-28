@@ -78,7 +78,6 @@ async function initDatabase() {
   }
 
   console.log(`📊 Database type: ${dbType.toUpperCase()}`);
-  await cleanupLegacyApplications();
 }
 
 function isLegacyJobInfoNotes(notes) {
@@ -100,35 +99,7 @@ function cleanApplicationNotes(notes) {
 }
 
 function cleanApplicationStatus(status) {
-  return !status || status === 'Draft' ? 'Applied' : status;
-}
-
-async function cleanupLegacyApplications() {
-  const markerFile = path.join(dataDir, 'application-cleanup-v1.json');
-  if (fs.existsSync(markerFile)) return;
-
-  try {
-    if (dbType === 'mysql') {
-      await db.execute("UPDATE applications SET status = 'Applied' WHERE status IS NULL OR status = '' OR status = 'Draft'");
-      await db.execute("UPDATE applications SET notes = '' WHERE notes IS NOT NULL AND notes <> ''");
-    } else if (dbType === 'sqlite') {
-      db.prepare("UPDATE applications SET status = 'Applied' WHERE status IS NULL OR status = '' OR status = 'Draft'").run();
-      db.prepare("UPDATE applications SET notes = '' WHERE notes IS NOT NULL AND notes <> ''").run();
-    } else if (dbType === 'json') {
-      if (!store.applications) store.applications = [];
-      store.applications = store.applications.map(app => ({
-        ...app,
-        status: cleanApplicationStatus(app.status),
-        notes: ''
-      }));
-      saveStore();
-    }
-
-    fs.writeFileSync(markerFile, JSON.stringify({ completedAt: new Date().toISOString() }, null, 2));
-    console.log('Application cleanup complete: Draft statuses set to Applied and notes cleared.');
-  } catch (error) {
-    console.error('Application cleanup failed:', error.message);
-  }
+  return status || 'Draft';
 }
 
 // SQLite table creation
@@ -311,9 +282,7 @@ function saveStore() {
 }
 
 // OpenAI setup
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
-});
+const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
 
 let aiQuotaExceeded = false;
 let aiQuotaExceededAt = null;
@@ -465,7 +434,7 @@ app.use((req, res, next) => {
 
 // Serve static files
 // Only browser assets are public; never serve repository source, exports or databases.
-const publicFiles = new Set(['index.html','app.html','profile.html','ai-tools.html','dashboard.html','dashboard.js','script.js','styles.css','env.js','favicon.svg','coverLetterTemplates.js','privacy-preferences.js','file_00000000c0b072099e9e36002c00a3d1.png']);
+const publicFiles = new Set(['index.html','app.html','profile.html','career-profile.html','career-profile.css','career-profile.js','ai-tools.html','dashboard.html','dashboard.js','script.js','styles.css','env.js','favicon.svg','coverLetterTemplates.js','privacy-preferences.js','file_00000000c0b072099e9e36002c00a3d1.png']);
 let administration = null;
 app.post('/dashboard/integrations/clicksurvey',(req,res,next)=>administration ? require('./admin/clicksurvey').webhook(db)(req,res,next) : res.status(503).json({error:'Integration unavailable'}));
 app.use('/dashboard', (req,res,next) => administration ? administration(req,res,next) : res.status(503).json({error:'Administration requires configured MySQL migrations and ADMIN_ENCRYPTION_KEY'}));
@@ -1043,6 +1012,11 @@ async function getUserFromAuth(req) {
 }
 
 require('./admin/customer').mount(app,()=>administration ? db : null,getUserFromAuth);
+require('./career/profile').mount(app, {
+  getPool: () => dbType === 'mysql' ? db : null,
+  authenticate: getUserFromAuth,
+  getAI: () => aiQuotaExceeded ? null : openai
+});
 // Routes
 app.get('/health', (req, res) => {
   res.json({ ok: true, database: dbType });
@@ -1050,7 +1024,7 @@ app.get('/health', (req, res) => {
 
 app.get('/api/ai-status', (req, res) => {
   res.json({
-    available: !aiQuotaExceeded,
+    available: Boolean(openai) && !aiQuotaExceeded,
     quotaExceeded: aiQuotaExceeded,
     exceededAt: aiQuotaExceededAt
   });
@@ -1446,6 +1420,7 @@ app.post('/api/extract-job-ad', async (req, res) => {
   const auth = await getUserFromAuth(req);
   if (!auth) return res.status(401).json({ error: 'Unauthorized' });
   
+  if (!openai) return res.status(503).json({ error: "AI features are unavailable." });
   if (aiQuotaExceeded) {
     return res.status(503).json({
       error: 'AI features temporarily unavailable',
@@ -1498,6 +1473,7 @@ app.post('/api/generate-paragraphs', async (req, res) => {
   const auth = await getUserFromAuth(req);
   if (!auth) return res.status(401).json({ error: 'Unauthorized' });
   
+  if (!openai) return res.status(503).json({ error: "AI features are unavailable." });
   if (aiQuotaExceeded) {
     return res.status(503).json({
       error: 'AI features temporarily unavailable',

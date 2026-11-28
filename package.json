@@ -7,7 +7,7 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "dev:browsersync": "concurrently -k -n server,browser -c magenta,cyan \"nodemon server.js\" \"browser-sync start --proxy http://localhost:3050 --files index.html,profile.html,styles.css,script.js --port 3000 --no-notify\"",
-    "test": "node --test --test-concurrency=1 test",
+    "test": "node --test --test-concurrency=1",
     "admin:migrate": "node scripts/admin-migrate.js",
     "admin:provision": "node scripts/admin-provision.js"
   },
