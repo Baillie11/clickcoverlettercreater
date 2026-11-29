@@ -1,3 +1,4 @@
+const { mountSimulation } = require('./simulation');
 const { mountManual, listManual } = require('./manual');
 const { randomUUID } = require('node:crypto');
 const { rows, transaction } = require('../admin/db');
@@ -128,6 +129,7 @@ function mountPreparation(app, { getPool, authenticate, getAI }) {
     return result;
   }
   mountManual(app, route, owner, { packageFor, approvedPackage });
+  mountSimulation(app, route, owner, { packageFor, approvedPackage, profileFor, vacancy, getPool });
   app.get('/api/manual-submissions', owner(async (_req, res, pool, userId) => res.json({ submissions: await listManual(pool, userId) })));
 
   app.get(route, owner(async (_req, res, pool, userId, id) => {

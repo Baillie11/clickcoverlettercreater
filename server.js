@@ -434,7 +434,7 @@ app.use((req, res, next) => {
 
 // Serve static files
 // Only browser assets are public; never serve repository source, exports or databases.
-const publicFiles = new Set(['index.html','app.html','profile.html','career-profile.html','career-profile.css','career-profile.js','response-library.html','response-library.js','jobs.html','jobs.js','jobs.css','prepare.html','prepare.js','prepare.css','submissions.html','submissions.js','application-document.html','application-document.js','application-document.css','ai-tools.html','dashboard.html','dashboard.js','script.js','styles.css','env.js','favicon.svg','coverLetterTemplates.js','privacy-preferences.js','file_00000000c0b072099e9e36002c00a3d1.png']);
+const publicFiles = new Set(['index.html','app.html','profile.html','career-profile.html','career-profile.css','career-profile.js','response-library.html','response-library.js','jobs.html','jobs.js','jobs.css','prepare.html','prepare.js','prepare.css','submissions.html','submissions.js','simulation.html','simulation.js','application-document.html','application-document.js','application-document.css','ai-tools.html','dashboard.html','dashboard.js','script.js','styles.css','env.js','favicon.svg','coverLetterTemplates.js','privacy-preferences.js','file_00000000c0b072099e9e36002c00a3d1.png']);
 let administration = null;
 app.post('/dashboard/integrations/clicksurvey',(req,res,next)=>administration ? require('./admin/clicksurvey').webhook(db)(req,res,next) : res.status(503).json({error:'Integration unavailable'}));
 app.use('/dashboard', (req,res,next) => administration ? administration(req,res,next) : res.status(503).json({error:'Administration requires configured MySQL migrations and ADMIN_ENCRYPTION_KEY'}));

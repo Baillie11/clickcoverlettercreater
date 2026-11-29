@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS vp_simulation_settings (
+  user_id VARCHAR(255) PRIMARY KEY,
+  revision INT UNSIGNED NOT NULL DEFAULT 0,
+  policy JSON NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci

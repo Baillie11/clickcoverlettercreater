@@ -265,7 +265,8 @@
         action(() => request('/manual-submission', 'PUT', {
           pathway: Number(paths.value), applicationUrl: path.applicationUrl, manifestHash: state.review.manifestHash
         }), 'Application added to the manual submission queue.');
-      }), link('Open submission queue', '/submissions.html'));
+      }), link('Open submission queue', '/submissions.html'),
+        link('Submission simulation', '/simulation.html?vacancy=' + encodeURIComponent(vacancy)));
       panel.append(button('Download approved package (ZIP)', async () => {
         try { downloadFile(await request('/package-export', 'GET', undefined, true), 'vitaepro-application.zip'); }
         catch (error) { status.textContent = error.message; }

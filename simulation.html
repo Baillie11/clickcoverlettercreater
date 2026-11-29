@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Submission simulation | VitaePro</title>
+  <link rel="stylesheet" href="/career-profile.css">
+  <link rel="stylesheet" href="/prepare.css">
+  <script src="/simulation.js" defer></script>
+</head>
+<body>
+<header><nav aria-label="VitaePro"><a href="/submissions.html">Manual queue</a><a href="/jobs.html">Job discovery</a></nav></header>
+<main>
+  <h1>Submission simulation</h1>
+  <p>Simulation records stay in this workspace. Use the manual queue for actual employer applications.</p>
+  <p id="status" role="status">Loading…</p>
+  <a id="signin" href="/app.html" hidden>Sign in to VitaePro</a>
+  <div id="workspace" hidden>
+    <details><summary>Platform adapter capabilities</summary><ul id="adapters"></ul></details>
+    <form id="settings">
+      <section>
+        <h2>Submission controls</h2>
+        <label>Operating mode
+          <select name="mode"><option value="manual">Manual</option><option value="assisted">Assisted simulation</option><option value="autopilot">Autopilot simulation</option></select>
+        </label>
+        <label class="checkbox"><input type="checkbox" name="consent"> I authorise simulated submissions for the selected mode.</label>
+        <label class="checkbox"><input type="checkbox" name="paused"> Pause simulation attempts</label>
+        <fieldset>
+          <legend>Autopilot scope</legend>
+          <p>Autopilot checks your saved submission threshold and mandatory job preferences before every attempt.</p>
+          <label class="checkbox"><input type="checkbox" name="manual"> Manually imported listings</label>
+          <label class="checkbox"><input type="checkbox" name="approved-feed"> Approved feed listings</label>
+          <label>Daily limit <input type="number" name="daily" min="1" max="10" required></label>
+          <label>Weekly limit <input type="number" name="weekly" min="1" max="30" required></label>
+          <label>Allowed industries, separated by semicolons <input name="industries"></label>
+          <label>Allowed locations, separated by semicolons <input name="locations"></label>
+          <label>Excluded employers, separated by semicolons <input name="excludedEmployers"></label>
+        </fieldset>
+        <button>Save controls</button>
+        <button type="button" id="pause">Pause now</button>
+        <button type="button" id="run">Run Autopilot cycle now</button>
+      </section>
+    </form>
+    <form id="assisted" hidden>
+      <section>
+        <h2>Simulate an approved package</h2>
+        <p id="vacancy"></p>
+        <label>Test outcome <select name="outcome"><option value="verified">Verified receipt</option><option value="uncertain">Uncertain result</option><option value="rejected">Rejected by simulator</option></select></label>
+        <label class="checkbox"><input type="checkbox" name="confirmed" required> I reviewed this package and want to run the simulation.</label>
+        <button>Simulate assisted submission</button>
+      </section>
+    </form>
+    <h2>Simulated application tracker</h2>
+    <button type="button" id="refresh">Refresh tracker</button>
+    <div id="documents"></div>
+  </div>
+</main>
+</body>
+</html>
