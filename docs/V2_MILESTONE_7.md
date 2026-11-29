@@ -46,3 +46,26 @@ The V2 dashboard also used the old response key when importing browser-only lett
 V1 cannot display V2-only features or record V2 version history for legacy edits. Keep the rollback window short and review any shared-table writes made during it.
 
 Physical iOS and Android walkthroughs with VoiceOver and TalkBack, accessibility and user acceptance sign-off, production-scale load testing, and live integration and hosting validation remain open. The browser audit covers the rendered states exercised in the isolated workflows.
+
+## Physical-device test preview
+
+The temporary HTTPS preview uses a dedicated synthetic MariaDB database. The preview gate and application sign-in are separate. The fixture already has a verified career profile, a personal response, and a manual vacancy. Application submissions and billing remain in test mode.
+
+1. Open the preview in Safari on iOS and Chrome on Android. Enter the preview code, then sign in with the test account.
+2. Open Career profile, edit and save a field, then open the Response library and add a fixture response. In Create Letter, add two responses, move one with the paragraph controls, and reopen the page to check the order.
+3. In Job discovery, choose **All imported vacancies** if the example vacancy is outside the active threshold. Open the application workspace, review the drafts, approve a package and download it through the submission queue.
+4. Repeat the main steps with VoiceOver or TalkBack. Check focus order, field names, feedback after saving and moving paragraphs, and the ZIP download. Record the phone model, OS and browser versions, and the step where any issue appears.
+
+Use fictional account details, application text and attachments in the preview. The public HTTPS endpoint passes through an access gate and carries no production records.
+
+## Isolated API load test
+
+Run `node scripts/isolated-load.js http://127.0.0.1:<port>` against a fresh, disposable MariaDB-backed app. The runner creates twelve synthetic users. Each gets a verified profile, six personal responses and six imported vacancies. The workload combines profile, response, tracker and job discovery reads. One in ten requests is an application draft write in the mixed phases.
+
+| Concurrent clients | Duration | Traffic | Requests | Requests/s | p95 | p99 | Errors |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 10 | 10 s | Reads | 23,263 | 2,323.2 | 6.8 ms | 11.2 ms | 0 |
+| 40 | 30 s | Mixed | 29,015 | 965.5 | 59.9 ms | 71.3 ms | 0 |
+| 100 | 30 s | Mixed | 19,513 | 647.4 | 216.0 ms | 255.9 ms | 0 |
+
+The isolation check verified all 4,852 acknowledged draft writes by owner, with no duplicates and each status still Draft. At 100 concurrent clients, the job listings route had the highest p95 at 265.7 ms. The benchmark used the Windows development host with eight logical processors and MariaDB 11.4.14. App, database and generator shared the host. Traffic stayed on loopback and bypassed the phone preview. The results provide a local benchmark with a small synthetic dataset. Representative hosted-data and sustained load validation remain open.
