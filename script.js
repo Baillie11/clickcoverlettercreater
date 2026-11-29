@@ -316,7 +316,6 @@
     }
     
     // Extract address (look for Australian address patterns)
-    const streetSuffix = '(Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Court|Ct|Place|Pl|Boulevard|Blvd|Terrace|Tce|Parade|Pde|Crescent|Cres|Highway|Hwy)';
     const addressPatterns = [
       // Street address with suburb, state, postcode
       new RegExp(`\\b\\d+[\\\w\\s,-]+${streetSuffix}\\b[\\s\\S]*?\\b(?:NSW|VIC|QLD|WA|SA|TAS|NT|ACT)\\s*\\d{4}\\b`, 'gi'),
@@ -404,29 +403,19 @@
       appState.profile.lastName = personalDetails.lastName;
     }
     
-    if (personalDetails.address && !DOM.addressLine1.value) {
-      // Split address into two lines if it's long
-      const addressText = personalDetails.address;
-      if (addressText.length > 50) {
-        const midpoint = addressText.indexOf(',', addressText.length / 2);
-        if (midpoint > 0) {
-          DOM.addressLine1.value = addressText.substring(0, midpoint).trim();
-          DOM.addressLine2.value = addressText.substring(midpoint + 1).trim();
-          appState.profile.addressLine1 = DOM.addressLine1.value;
-          appState.profile.addressLine2 = DOM.addressLine2.value;
-        } else {
-          DOM.addressLine1.value = addressText;
-          appState.profile.addressLine1 = addressText;
+    if (DOM.addressLine1 && DOM.suburb && DOM.addressLine2) {
+      const address = personalDetails.address || personalDetails.city || '';
+      const street = address.match(new RegExp('^\\d[\\s\\S]*?\\b' + streetSuffix + '\\b', 'i'))?.[0] || '';
+      const locality = address.slice(street.length).replace(/^[,\s]+/, '');
+      const imported = normalizeProfileAddress({ suburb: locality });
+      for (const [field, value] of Object.entries({ addressLine1: street, ...imported })) {
+        if (value && !DOM[field].value) {
+          DOM[field].value = value;
+          appState.profile[field] = value;
         }
-      } else {
-        DOM.addressLine1.value = addressText;
-        appState.profile.addressLine1 = addressText;
       }
-    } else if (personalDetails.city && !DOM.addressLine1.value) {
-      DOM.addressLine1.value = personalDetails.city;
-      appState.profile.addressLine1 = personalDetails.city;
     }
-    
+
     // Save the updated profile
     saveAppState();
     
@@ -479,6 +468,7 @@
       
       if (savedProfile) {
         appState.profile = JSON.parse(savedProfile);
+        Object.assign(appState.profile, normalizeProfileAddress(appState.profile));
       }
       
       if (savedResponses) {
@@ -791,6 +781,18 @@
   }
 
 
+  const streetSuffix = '(Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Court|Ct|Place|Pl|Boulevard|Blvd|Terrace|Tce|Parade|Pde|Crescent|Cres|Highway|Hwy)';
+
+  function normalizeProfileAddress(profile) {
+    const suburb = (profile.suburb || '').trim();
+    const legacy = suburb.match(/\b(NSW|VIC|QLD|WA|SA|TAS|NT|ACT)\s*(\d{4})$/i);
+    const stateLine = (profile.addressLine2 || '').trim();
+    return {
+      suburb: legacy ? suburb.slice(0, legacy.index).replace(/[,\s]+$/, '') : suburb,
+      addressLine2: stateLine || (legacy ? [legacy[1].toUpperCase(), legacy[2]].join(' ') : '')
+    };
+  }
+
   function loadUserProfile() {
     if (DOM.firstName) DOM.firstName.value = appState.profile.firstName || '';
     if (DOM.lastName) DOM.lastName.value = appState.profile.lastName || '';
@@ -810,8 +812,10 @@
       firstName: sanitizeText(DOM.firstName?.value || ''),
       lastName: sanitizeText(DOM.lastName?.value || ''),
       addressLine1: sanitizeText(DOM.addressLine1?.value || ''),
-      suburb: sanitizeText(DOM.suburb?.value || ''),
-      addressLine2: sanitizeText(DOM.addressLine2?.value || ''),
+      ...normalizeProfileAddress({
+        suburb: sanitizeText(DOM.suburb?.value || ''),
+        addressLine2: sanitizeText(DOM.addressLine2?.value || '')
+      }),
       phoneNumber: sanitizeText(DOM.phoneNumber?.value || ''),
       emailAddress: sanitizeText(DOM.emailAddress?.value || ''),
       keywords: [sanitizeText(DOM.keyword1?.value || ''), sanitizeText(DOM.keyword2?.value || ''), sanitizeText(DOM.keyword3?.value || '')].filter(k => k && k.length),
@@ -3105,17 +3109,17 @@
       p.style.breakInside = 'avoid-page';
       rightCol.appendChild(p);
     }
-    if (profile.addressLine2) {
+    if (profile.suburb) {
       const p = document.createElement('p');
-      p.innerText = profile.addressLine2;
+      p.innerText = profile.suburb;
       p.style.margin = '0';
       p.style.pageBreakInside = 'avoid';
       p.style.breakInside = 'avoid-page';
       rightCol.appendChild(p);
     }
-    if (profile.suburb) {
+    if (profile.addressLine2) {
       const p = document.createElement('p');
-      p.innerText = profile.suburb;
+      p.innerText = profile.addressLine2;
       p.style.margin = '0';
       p.style.pageBreakInside = 'avoid';
       p.style.breakInside = 'avoid-page';
@@ -3565,8 +3569,8 @@
       sender.appendChild(senderName);
 
       if (profile.addressLine1) sender.appendChild(Object.assign(document.createElement('div'), { innerText: profile.addressLine1 }));
-      if (profile.addressLine2) sender.appendChild(Object.assign(document.createElement('div'), { innerText: profile.addressLine2 }));
       if (profile.suburb) sender.appendChild(Object.assign(document.createElement('div'), { innerText: profile.suburb }));
+      if (profile.addressLine2) sender.appendChild(Object.assign(document.createElement('div'), { innerText: profile.addressLine2 }));
       if (profile.phoneNumber) sender.appendChild(Object.assign(document.createElement('div'), { innerText: `Tel: ${profile.phoneNumber}` }));
       if (profile.emailAddress) sender.appendChild(Object.assign(document.createElement('div'), { innerText: `Email: ${profile.emailAddress}` }));
 
@@ -3652,8 +3656,8 @@
       if (profile.phoneNumber) sidebar.appendChild(Object.assign(document.createElement('div'), { innerText: profile.phoneNumber }));
       if (profile.emailAddress) sidebar.appendChild(Object.assign(document.createElement('div'), { innerText: profile.emailAddress }));
       if (profile.addressLine1) sidebar.appendChild(Object.assign(document.createElement('div'), { innerText: profile.addressLine1 }));
-      if (profile.addressLine2) sidebar.appendChild(Object.assign(document.createElement('div'), { innerText: profile.addressLine2 }));
       if (profile.suburb) sidebar.appendChild(Object.assign(document.createElement('div'), { innerText: profile.suburb }));
+      if (profile.addressLine2) sidebar.appendChild(Object.assign(document.createElement('div'), { innerText: profile.addressLine2 }));
 
       const content = document.createElement('div');
       content.style.flex = '1';
@@ -3829,15 +3833,15 @@
         addr1.innerText = profile.addressLine1;
         contactSection.appendChild(addr1);
       }
-      if (profile.addressLine2) {
-        const addr2 = document.createElement('div');
-        addr2.innerText = profile.addressLine2;
-        contactSection.appendChild(addr2);
-      }
       if (profile.suburb) {
         const suburb = document.createElement('div');
         suburb.innerText = profile.suburb;
         contactSection.appendChild(suburb);
+      }
+      if (profile.addressLine2) {
+        const addr2 = document.createElement('div');
+        addr2.innerText = profile.addressLine2;
+        contactSection.appendChild(addr2);
       }
       if (profile.phoneNumber) {
         const phone = document.createElement('div');
@@ -4001,17 +4005,17 @@
       p.style.breakInside = 'avoid-page';
       rightCol.appendChild(p);
     }
-    if (profile.addressLine2) {
+    if (profile.suburb) {
       const p = document.createElement('p');
-      p.innerText = profile.addressLine2;
+      p.innerText = profile.suburb;
       p.style.margin = '0';
       p.style.pageBreakInside = 'avoid';
       p.style.breakInside = 'avoid-page';
       rightCol.appendChild(p);
     }
-    if (profile.suburb) {
+    if (profile.addressLine2) {
       const p = document.createElement('p');
-      p.innerText = profile.suburb;
+      p.innerText = profile.addressLine2;
       p.style.margin = '0';
       p.style.pageBreakInside = 'avoid';
       p.style.breakInside = 'avoid-page';
@@ -4689,7 +4693,7 @@
   // Event Listeners Setup
   function setupEventListeners() {
     // Profile auto-save on input
-    [DOM.firstName, DOM.lastName, DOM.addressLine1, DOM.addressLine2, DOM.phoneNumber, DOM.emailAddress, DOM.keyword1, DOM.keyword2, DOM.keyword3, DOM.industry].forEach(input => {
+    [DOM.firstName, DOM.lastName, DOM.addressLine1, DOM.suburb, DOM.addressLine2, DOM.phoneNumber, DOM.emailAddress, DOM.keyword1, DOM.keyword2, DOM.keyword3, DOM.industry].forEach(input => {
       if (!input) return;
       input.addEventListener('blur', saveUserProfile);
     });
