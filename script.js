@@ -2624,7 +2624,7 @@
     });
     
     // Make letter paragraphs sortable using SortableJS
-    new Sortable(DOM.letterArea, {
+    if (typeof Sortable !== 'undefined') new Sortable(DOM.letterArea, {
       animation: 150,
       ghostClass: 'sortable-ghost',
       onEnd: updateLetterOrder
@@ -2667,22 +2667,49 @@
     editable.className = 'editable-paragraph';
     editable.contentEditable = true;
     editable.spellcheck = true;
+    editable.setAttribute('role', 'textbox');
+    editable.setAttribute('aria-multiline', 'true');
     const initialText = customText || replacePlaceholders(response.text);
     editable.innerText = initialText;
     paragraphEl.appendChild(editable);
     
-    // Add remove button
+    const controls = document.createElement('div');
+    controls.className = 'paragraph-controls';
+    for (const [direction, label] of [[-1, 'Move up'], [1, 'Move down']]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.dataset.move = direction;
+      button.onclick = () => {
+        const paragraphs = [...DOM.letterArea.querySelectorAll('.letter-paragraph')];
+        const index = paragraphs.indexOf(paragraphEl);
+        const targetIndex = index + direction;
+        const target = paragraphs[targetIndex];
+        if (!target) return;
+        if (direction < 0) target.before(paragraphEl);
+        else target.after(paragraphEl);
+        updateLetterOrder();
+        button.focus();
+        document.getElementById('letter-order-status').textContent =
+          'Paragraph moved to position ' + (targetIndex + 1) + ' of ' + paragraphs.length + '.';
+      };
+      controls.appendChild(button);
+    }
+
     const removeBtn = document.createElement('button');
-    removeBtn.textContent = '\u00D7';
-    removeBtn.setAttribute('aria-label', 'Remove paragraph');
-    removeBtn.style.cssText = 'position: absolute; top: 5px; right: 5px; background: #ff4757; color: white; border: none; border-radius: 50%; width: 20px; height: 20px; cursor: pointer; font-size: 12px; z-index: 10;';
+    removeBtn.type = 'button';
+    removeBtn.textContent = 'Remove';
+    removeBtn.className = 'remove-paragraph';
     removeBtn.onclick = () => {
+      const neighbour = paragraphEl.nextElementSibling?.matches('.letter-paragraph')
+        ? paragraphEl.nextElementSibling : paragraphEl.previousElementSibling;
       paragraphEl.remove();
       updateLetterState();
+      (neighbour?.querySelector('.editable-paragraph') || document.getElementById('responseSearchInput'))?.focus();
+      document.getElementById('letter-order-status').textContent = 'Paragraph removed.';
     };
-    
-    paragraphEl.style.position = 'relative';
-    paragraphEl.appendChild(removeBtn);
+    controls.appendChild(removeBtn);
+    paragraphEl.appendChild(controls);
 
     // When editable content changes, store as custom text for this paragraph
     editable.addEventListener('input', () => {
@@ -2816,13 +2843,24 @@
 
   function updateLetterState() {
     const paragraphs = DOM.letterArea.querySelectorAll('.letter-paragraph');
+    paragraphs.forEach((paragraph, index) => {
+      const position = index + 1;
+      paragraph.querySelector('.editable-paragraph').setAttribute('aria-label', 'Paragraph ' + position);
+      const up = paragraph.querySelector('[data-move="-1"]');
+      const down = paragraph.querySelector('[data-move="1"]');
+      up.setAttribute('aria-label', 'Move up paragraph ' + position);
+      down.setAttribute('aria-label', 'Move down paragraph ' + position);
+      up.setAttribute('aria-disabled', String(index === 0));
+      down.setAttribute('aria-disabled', String(position === paragraphs.length));
+      paragraph.querySelector('.remove-paragraph').setAttribute('aria-label', 'Remove paragraph ' + position);
+    });
     appState.currentLetter.paragraphs = Array.from(paragraphs).map(p => ({ responseId: p.dataset.responseId, text: p.dataset.customText || null }));
     
     // Show placeholder if no paragraphs
     if (paragraphs.length === 0) {
       const placeholder = document.createElement('p');
       placeholder.className = 'placeholder';
-      placeholder.textContent = 'Drag responses here to build your letter';
+      placeholder.textContent = 'Use Add to letter on a response to build your letter.';
       DOM.letterArea.appendChild(placeholder);
     }
     
@@ -4883,7 +4921,9 @@
     const jobInfoContent = document.getElementById('jobInfoContent');
     if (toggleJobInfoBtn && jobInfoContent) {
       toggleJobInfoBtn.addEventListener('click', () => {
-        jobInfoContent.classList.toggle('collapsed');
+        const collapsed = jobInfoContent.classList.toggle('collapsed');
+        jobInfoContent.hidden = collapsed;
+        toggleJobInfoBtn.setAttribute('aria-expanded', String(!collapsed));
         toggleJobInfoBtn.classList.toggle('collapsed');
       });
     }
@@ -5014,6 +5054,9 @@
     }
     // Gate the app with the auth landing overlay
     if (DOM.authModal) {
+      document.querySelectorAll('body > .skip-link, body > .app-header, body > .app-container').forEach(element => {
+        element.inert = !signedIn;
+      });
       if (signedIn) {
         DOM.authModal.classList.add('hidden');
       } else {
@@ -5022,6 +5065,7 @@
         DOM.authPassword && (DOM.authPassword.value = '');
         DOM.authCreate && (DOM.authCreate.checked = false);
         DOM.authModal.classList.remove('hidden');
+        DOM.authUsername?.focus();
       }
     }
   }
@@ -5063,6 +5107,7 @@
       hideAuthModal();
       // Load user responses
       await syncResponsesFromDb();
+      document.getElementById('main-content')?.focus();
     } catch (e) {
       console.error('Auth error:', e);
       let errorMsg = 'Authentication failed.';
@@ -5092,23 +5137,27 @@
     if (DOM.resetConfirmPassword) DOM.resetConfirmPassword.value = '';
     
     DOM.resetPasswordModal.classList.remove('hidden');
+    DOM.resetUsername?.focus();
   }
 
   function hideResetPasswordModal() {
     if (DOM.resetPasswordModal) DOM.resetPasswordModal.classList.add('hidden');
     if (DOM.authModal) DOM.authModal.classList.remove('hidden');
+    (DOM.forgotPasswordBtn || DOM.authUsername)?.focus();
   }
   
   function showResetStep2() {
     if (DOM.resetStep1) DOM.resetStep1.style.display = 'none';
     if (DOM.resetStep2) DOM.resetStep2.style.display = '';
     if (DOM.resetError2) DOM.resetError2.textContent = '';
+    DOM.resetToken?.focus();
   }
   
   function showResetStep1() {
     if (DOM.resetStep1) DOM.resetStep1.style.display = '';
     if (DOM.resetStep2) DOM.resetStep2.style.display = 'none';
     if (DOM.resetError) DOM.resetError.textContent = '';
+    DOM.resetUsername?.focus();
   }
 
   // Step 1: Request password reset token

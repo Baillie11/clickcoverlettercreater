@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Profile - VitaePro</title>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.11.2/html2pdf.bundle.min.js"></script>
@@ -13,6 +13,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
 <body class="profile-page">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
   <header class="app-header">
       <h1>VitaePro</h1>
     <nav class="app-nav">
@@ -31,7 +32,7 @@
   </header>
 
   <div class="app-container">
-    <main class="builder-panel">
+    <main id="main-content" tabindex="-1" class="builder-panel">
       <section class="user-info">
         <h3>Your Profile</h3>
         <input type="text" id="firstName" placeholder="First Name" />
@@ -133,9 +134,9 @@
   </div>
 
   <!-- Auth Landing (full-screen) -->
-  <div id="authLanding" class="auth-landing hidden" aria-live="polite">
+  <div id="authLanding" class="auth-landing hidden" role="dialog" aria-modal="true" aria-labelledby="auth-heading">
     <div class="auth-card">
-      <h1>Welcome to VitaePro</h1>
+      <h1 id="auth-heading">Welcome to VitaePro</h1>
       <p class="subtle">Sign in or create an account to continue</p>
       <label>Username (email address)
         <input type="email" id="authUsername" autocomplete="username" placeholder="e.g. email@example.com" />
@@ -155,7 +156,7 @@
   </div>
 
   <!-- Password Reset Modal -->
-  <div id="resetPasswordModal" class="auth-landing hidden" aria-live="polite">
+  <div id="resetPasswordModal" class="auth-landing hidden" role="dialog" aria-modal="true" aria-label="Reset password">
     <div class="auth-card">
       <!-- Step 1: Request Reset Token -->
       <div id="resetStep1" class="reset-step">
@@ -194,7 +195,7 @@
   </div>
 
   <script src="env.js?v=12"></script>
-  <script src="script.js?v=20"></script>
+  <script src="script.js?v=21"></script>
   <script src="/privacy-preferences.js"></script>
 </body>
 </html>

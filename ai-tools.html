@@ -5,89 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Tools - VitaePro</title>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.11.2/html2pdf.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <style>
-    /* Mobile notice styles */
-    .mobile-notice {
-      display: none;
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: #f7f5ef;
-      z-index: 10000;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem;
-      color: #111827;
-      text-align: center;
-    }
-
-    .mobile-notice-content {
-      background: #ffffff;
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(15, 23, 42, 0.14);
-      border-radius: 8px;
-      padding: 2rem;
-      max-width: 400px;
-    }
-
-    .mobile-notice-icon {
-      font-size: 4rem;
-      margin-bottom: 1rem;
-    }
-
-    .mobile-notice h2 {
-      font-size: 1.5rem;
-      margin-bottom: 1rem;
-      font-weight: 600;
-    }
-
-    .mobile-notice p {
-      font-size: 1rem;
-      line-height: 1.5;
-      opacity: 0.95;
-      margin-bottom: 1.5rem;
-    }
-
-    .mobile-notice-btn {
-      background: white;
-      color: #111827;
-      border: none;
-      padding: 0.75rem 2rem;
-      border-radius: 8px;
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-    }
-
-    /* Show mobile notice only on phones (max-width: 767px) */
-    @media (max-width: 767px) {
-      .mobile-notice {
-        display: flex;
-      }
-    }
-  </style>
 </head>
 <body class="ai-tools-page">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
 
-  <!-- Mobile Device Notice -->
-  <div class="mobile-notice">
-    <div class="mobile-notice-content">
-      <div class="mobile-notice-icon">💻</div>
-      <h2>Best Viewed on Larger Screens</h2>
-      <p>VitaePro works best on tablets, laptops, and desktop computers for the optimal cover letter creation experience.</p>
-      <p><strong>We recommend using a device with at least a 10-inch screen.</strong></p>
-      <button class="mobile-notice-btn" onclick="this.parentElement.parentElement.style.display='none'">Continue Anyway</button>
-    </div>
-  </div>
   <header class="app-header">
       <h1>VitaePro</h1>
     <nav class="app-nav">
@@ -112,7 +39,7 @@
 
 
   <div class="app-container ai-tools-container">
-    <main class="builder-panel ai-tools-panel">
+    <main id="main-content" tabindex="-1" class="builder-panel ai-tools-panel">
       <section class="ai-tools-hero">
         <p class="eyebrow">AI Tools</p>
         <h2>Turn a job ad into stronger application material.</h2>
@@ -152,9 +79,9 @@
 
 
   <!-- Auth Landing (full-screen) -->
-  <div id="authLanding" class="auth-landing hidden" aria-live="polite">
+  <div id="authLanding" class="auth-landing hidden" role="dialog" aria-modal="true" aria-labelledby="auth-heading">
     <div class="auth-card">
-      <h1>Welcome to VitaePro</h1>
+      <h1 id="auth-heading">Welcome to VitaePro</h1>
       <p class="subtle">Sign in or create an account to continue</p>
       <form onsubmit="return false">
         <label>Username (email address)
@@ -244,7 +171,7 @@
   </div>
 
   <!-- Password Reset Modal -->
-  <div id="resetPasswordModal" class="auth-landing hidden" aria-live="polite">
+  <div id="resetPasswordModal" class="auth-landing hidden" role="dialog" aria-modal="true" aria-label="Reset password">
     <div class="auth-card">
       <!-- Step 1: Request Reset Token -->
       <div id="resetStep1" class="reset-step">
@@ -287,7 +214,7 @@
   </div>
 
   <script src="env.js?v=12"></script>
-  <script src="script.js?v=20"></script>
+  <script src="script.js?v=21"></script>
   <script src="/privacy-preferences.js"></script>
 </body>
 </html>

@@ -18,8 +18,31 @@ The automated Node suite passed 26 tests. A loopback smoke test completed 64 aut
 5. Boot guarded V1 on the upgraded schema. The rehearsal confirmed that the original draft and notes, plus private responses written in V1 and V2, were readable by their owner. A second account could not read the owner's responses. The guarded crowd endpoint returned 401 without a session and an empty list with a session. A response written during rollback was visible after returning to V2. The additive table checksums and the verified V2 profile survived the round trip.
 6. For database recovery, restore the pre-cutover snapshot into a separate empty schema. The rehearsal confirmed all 28 table checksums matched the pre-cutover state. This recovery point excludes later writes. Keep the upgraded schema available for reconciliation and resolve which later writes can be replayed before switching databases.
 
+## Mobile usability and accessibility
+
+The candidate workflows were exercised in Chromium at a 320 CSS pixel touch viewport and a 1280 pixel desktop viewport. Automated axe-core checks covered the rendered profile, library, discovery, application preparation, submission queue, submission simulation and agency screens. Keyboard checks exercised skip links and the cover-letter builder. The builder was also tested without dragging, using touch and keyboard controls to move edited paragraphs and checking that the resulting order survived a reload.
+
+The legacy candidate header now wraps without covering the content on narrow screens. Full-screen mobile notices were removed from the builder, tracker and AI tools. The builder announces paragraph moves, retains focus on the move control, and supplies larger tap targets. Signed-out screens keep the underlying page out of the tab sequence and move focus to the active sign-in or password reset form.
+
+## V1 browser-cache guard
+
+Prepare the guarded assets alongside the guarded server before exposing the V1 fallback. Run the helper against the archived files and write to new paths in a separate staging copy.
+
+| Mode | Archived input | Install generated output as |
+| --- | --- | --- |
+| `server` | `server.js` | `server.js` |
+| `builder` | `script.js` | `script.js` |
+| `dashboard` | `dashboard.js` | `dashboard.js` |
+| `page` | `app.html`, `profile.html`, `dashboard.html`, `ai-tools.html` | Each corresponding HTML filename |
+
+Use `node scripts/rollback-v1-guard.js <mode> <archived-file> <new-output-file>`. The page mode changes the asset URLs so a reload fetches the guarded scripts. Verify those URLs on the target host, including through any proxy, and reload already-open tabs before resuming use.
+
+The guarded builder removes the old unscoped `responses` key, leaves other stored data in place and reads the signed-in user's responses from the same-origin API. It does not fall back to cached private responses. The V1 dashboard defers browser-only letter migration while the guard is active, leaving those letters in browser storage. The isolated browser test seeded a synthetic stale response and checked an authenticated account, an empty response list, a failed response request and a dashboard-first visit. The cached text was neither shown nor uploaded.
+
+The V2 dashboard also used the old response key when importing browser-only letters. It now resolves referenced paragraphs through the signed-in user's response endpoint. Imports with unresolved references are left in browser storage for review.
+
 ## Remaining release checks
 
-The guarded V1 rehearsal covered server-side behaviour. Before any traffic uses the fallback, verify that its browser assets ignore the legacy unscoped response cache. The guarded server route cannot prevent a legacy browser asset from reading cached entries. V1 also cannot display V2-only features or record V2 version history for legacy edits. Keep the rollback window short and review any shared-table writes made during it.
+V1 cannot display V2-only features or record V2 version history for legacy edits. Keep the rollback window short and review any shared-table writes made during it.
 
-Physical iOS and Android walkthroughs, accessibility and user acceptance sign-off, production-scale load testing, and live integration and hosting validation remain open. The local tests establish compatibility with the archived snapshot and simulated integrations.
+Physical iOS and Android walkthroughs with VoiceOver and TalkBack, accessibility and user acceptance sign-off, production-scale load testing, and live integration and hosting validation remain open. The browser audit covers the rendered states exercised in the isolated workflows.

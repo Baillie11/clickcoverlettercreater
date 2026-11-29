@@ -5,83 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard - VitaePro</title>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <style>
-    /* Mobile notice styles */
-    .mobile-notice {
-      display: none;
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: #f7f5ef;
-      z-index: 10000;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem;
-      color: #111827;
-      text-align: center;
-    }
-
-    .mobile-notice-content {
-      background: #ffffff;
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(15, 23, 42, 0.14);
-      border-radius: 8px;
-      padding: 2rem;
-      max-width: 400px;
-    }
-
-    .mobile-notice-icon {
-      font-size: 4rem;
-      margin-bottom: 1rem;
-    }
-
-    .mobile-notice h2 {
-      font-size: 1.5rem;
-      margin-bottom: 1rem;
-      font-weight: 600;
-    }
-
-    .mobile-notice p {
-      font-size: 1rem;
-      line-height: 1.5;
-      opacity: 0.95;
-      margin-bottom: 1.5rem;
-    }
-
-    .mobile-notice-btn {
-      background: white;
-      color: #111827;
-      border: none;
-      padding: 0.75rem 2rem;
-      border-radius: 8px;
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-    }
-
-    @media (max-width: 767px) {
-      .mobile-notice {
-        display: flex;
-      }
-    }
-  </style>
 </head>
 <body class="dashboard-page">
-  <!-- Mobile Device Notice -->
-  <div class="mobile-notice">
-    <div class="mobile-notice-content">
-      <div class="mobile-notice-icon">💻</div>
-      <h2>Best Viewed on Larger Screens</h2>
-      <p>VitaePro works best on tablets, laptops, and desktop computers for the optimal cover letter creation experience.</p>
-      <p><strong>We recommend using a device with at least a 10-inch screen.</strong></p>
-      <button class="mobile-notice-btn" onclick="this.parentElement.parentElement.style.display='none'">Continue Anyway</button>
-    </div>
-  </div>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
   <header class="app-header">
     <h1>VitaePro</h1>
     <nav class="app-nav">
@@ -103,7 +31,7 @@
   </header>
 
   <div class="app-container dashboard-container">
-    <main class="dashboard-panel">
+    <main id="main-content" tabindex="-1" class="dashboard-panel">
       <h2>Application Dashboard</h2>
       
       <!-- Stats Cards -->
@@ -199,8 +127,8 @@
         </div>
         
         <div class="filter-controls">
-          <input type="text" id="searchApplications" placeholder="🔍 Search by company or role..." />
-          <select id="filterStatus">
+          <input type="text" id="searchApplications" aria-label="Search by company or role" placeholder="🔍 Search by company or role..." />
+          <select id="filterStatus" aria-label="Filter applications by status">
             <option value="">All Statuses</option>
             <option value="Draft">Draft</option>
             <option value="Applied">Applied</option>
@@ -211,7 +139,7 @@
             <option value="Offer Accepted">Offer Accepted</option>
             <option value="Rejected">Rejected</option>
           </select>
-          <select id="sortApplications">
+          <select id="sortApplications" aria-label="Sort applications">
             <option value="date-desc">Newest First</option>
             <option value="date-asc">Oldest First</option>
             <option value="company">Company A-Z</option>
@@ -219,7 +147,7 @@
           </select>
         </div>
 
-        <div class="applications-table-container">
+        <div class="applications-table-container" role="region" aria-label="Application records" tabindex="0">
           <table class="applications-table" id="applicationsTable">
             <thead>
               <tr>
@@ -280,9 +208,9 @@
   </div>
 
   <!-- Auth Landing (full-screen) -->
-  <div id="authLanding" class="auth-landing hidden" aria-live="polite">
+  <div id="authLanding" class="auth-landing hidden" role="dialog" aria-modal="true" aria-labelledby="auth-heading">
     <div class="auth-card">
-      <h1>Welcome to VitaePro</h1>
+      <h1 id="auth-heading">Welcome to VitaePro</h1>
       <p class="subtle">Sign in or create an account to continue</p>
       <label>Username (email address)
         <input type="email" id="authUsername" autocomplete="username" placeholder="e.g. email@example.com" />
@@ -301,9 +229,47 @@
     </div>
   </div>
 
+  <div id="resetPasswordModal" class="auth-landing hidden" role="dialog" aria-modal="true" aria-label="Reset password">
+    <div class="auth-card">
+      <!-- Step 1: Request Reset Token -->
+      <div id="resetStep1" class="reset-step">
+        <h1>Reset Password</h1>
+        <p class="subtle">Enter your email address and we'll send you a reset token</p>
+        <label>Email Address
+          <input type="email" id="resetUsername" autocomplete="username" placeholder="e.g. email@example.com" />
+        </label>
+        <div class="auth-actions">
+          <button id="requestResetBtn">Send Reset Token</button>
+          <button type="button" id="resetCancelBtn" class="link-btn">Back to Sign In</button>
+        </div>
+        <div id="resetError" class="auth-error" aria-live="polite"></div>
+      </div>
+
+      <!-- Step 2: Confirm Reset with Token -->
+      <div id="resetStep2" class="reset-step" style="display: none;">
+        <h1>Enter Reset Token</h1>
+        <p class="subtle">Check your email for the reset token (expires in 30 minutes)</p>
+        <label>Reset Token
+          <input type="text" id="resetToken" placeholder="Enter the token from your email" autocomplete="off" />
+        </label>
+        <label>New Password
+          <input type="password" id="resetNewPassword" autocomplete="new-password" />
+        </label>
+        <label>Confirm Password
+          <input type="password" id="resetConfirmPassword" autocomplete="new-password" />
+        </label>
+        <div class="auth-actions">
+          <button id="resetSubmitBtn">Reset Password</button>
+          <button type="button" id="resetBackBtn" class="link-btn">Back</button>
+        </div>
+        <div id="resetError2" class="auth-error" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
   <script src="env.js?v=12"></script>
-  <script src="script.js?v=20"></script>
-  <script src="dashboard.js?v=13"></script>
+  <script src="script.js?v=21"></script>
+  <script src="dashboard.js?v=14"></script>
   <script src="/privacy-preferences.js"></script>
 </body>
 </html>

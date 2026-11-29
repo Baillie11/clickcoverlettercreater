@@ -222,7 +222,7 @@
   }
 
   // Migration: Import previously saved letters into dashboard
-  function migrateSavedLetters() {
+  async function migrateSavedLetters() {
     try {
       // Check if we've already migrated
       const migrated = localStorage.getItem('dashboardMigrated');
@@ -239,28 +239,23 @@
       }
 
       const letters = JSON.parse(savedLetters);
+      if (!authToken || !Array.isArray(letters)) return 0;
+      const responseIds = new Set(letters.flatMap(letter => Array.isArray(letter.paragraphs) ? letter.paragraphs : []));
+      const responseTexts = new Map();
+      if (responseIds.size) {
+        const response = await fetchWithTimeout(`${API_BASE}/responses`, { headers: apiHeaders() });
+        if (!response.ok) return 0;
+        for (const item of await response.json()) {
+          if (item.category !== 'crowd' && item.text) responseTexts.set(item.id, item.text);
+        }
+        // Leave browser-only letters intact if any referenced paragraph cannot be verified.
+        if ([...responseIds].some(id => !responseTexts.has(id))) return 0;
+      }
       let migratedCount = 0;
 
       letters.forEach(letter => {
         // Extract paragraph texts
-        const paragraphTexts = [];
-        if (letter.paragraphs && Array.isArray(letter.paragraphs)) {
-          // Get the actual paragraph texts from responses
-          const responsesData = localStorage.getItem('responses');
-          if (responsesData) {
-            try {
-              const responses = JSON.parse(responsesData);
-              letter.paragraphs.forEach(paraId => {
-                const response = responses.find(r => r.id === paraId);
-                if (response && response.text) {
-                  paragraphTexts.push(response.text);
-                }
-              });
-            } catch (e) {
-              console.warn('Could not parse responses for paragraph text');
-            }
-          }
-        }
+        const paragraphTexts = Array.isArray(letter.paragraphs) ? letter.paragraphs.map(id => responseTexts.get(id)) : [];
 
         // Create application entry from saved letter
         // Format the saved date nicely
@@ -698,7 +693,7 @@
   }
 
   // Manual re-import function
-  function forceReimport() {
+  async function forceReimport() {
     const savedLetters = localStorage.getItem('savedLetters');
     if (!savedLetters) {
       alert('No saved letters found to import.');
@@ -720,7 +715,7 @@
     localStorage.removeItem('dashboardMigrated');
     
     // Run migration
-    const count = migrateSavedLetters();
+    const count = await migrateSavedLetters();
     
     if (count > 0) {
       alert(`✅ Successfully imported ${count} saved letter${count > 1 ? 's' : ''}!`);
@@ -797,7 +792,7 @@
     console.log('📉 Applications loaded:', applications.length);
     
     // Migrate previously saved letters
-    const migratedCount = migrateSavedLetters();
+    const migratedCount = await migrateSavedLetters();
     if (migratedCount > 0) {
       // Show notification to user
       showMigrationNotification(migratedCount);

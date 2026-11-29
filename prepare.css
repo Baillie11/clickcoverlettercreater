@@ -4,7 +4,7 @@
 #documents details, #draft details { padding: .7rem; margin: .75rem 0; }
 #suggested label { overflow-wrap: anywhere; align-items: flex-start; padding-block: .2rem; }
 #suggested input { margin-top: .25rem; }
-#status { position: sticky; top: 0; padding: .5rem; background: #f3f6f3; z-index: 1; }
+#status { padding: .5rem; background: #f3f6f3; }
 #status:empty { display: none; }
 .export { display: inline-flex; min-height: 44px; align-items: center; margin: 0 .6rem; }
 [hidden] { display: none !important; }
