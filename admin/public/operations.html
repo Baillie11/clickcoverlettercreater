@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operations and licensing | VitaePro</title>
+  <link rel="stylesheet" href="/dashboard/assets/community.css">
+  <script src="/dashboard/assets/operations.js" defer></script>
+</head>
+<body>
+<main>
+  <a href="/dashboard">Administration</a>
+  <h1>Operations and licensing</h1>
+  <p id="status" role="status">Loading…</p>
+  <section><h2>Platform totals</h2><dl id="totals"></dl></section>
+  <section><h2>Today's operations</h2><dl id="daily"></dl></section>
+  <section><h2>Integration configuration</h2><dl id="integrations"></dl></section>
+  <div id="super" hidden>
+    <section><h2>Agency test plans</h2><div id="plans"></div></section>
+    <section>
+      <h2>ClickSurvey agency simulation</h2>
+      <p>Only opted-in active agency clients are eligible. The test worker records simulated outcomes locally.</p>
+      <form id="feedback">
+        <label>Organisation <select name="org" required></select></label>
+        <label>Trigger <select name="trigger"><option value="agency_onboarding">Agency onboarding</option><option value="agency_support">Consultant support</option></select></label>
+        <button name="action" value="queue">Queue test invitations</button>
+        <button name="action" value="dispatch">Simulate next delivery</button>
+      </form>
+      <div id="feedback-report"></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

@@ -4,8 +4,7 @@ const crypto = require("crypto");
 const { rows, transaction, audit } = require("./db");
 const { wrap, hash } = require("./security");
 const { bad } = require("./communications");
-function verifyWebhook(raw, timestamp, signature, now = Date.now()) {
-  const key = process.env.CLICKSURVEY_WEBHOOK_SECRET;
+function verifyWebhook(raw, timestamp, signature, now = Date.now(), key = process.env.CLICKSURVEY_WEBHOOK_SECRET) {
   if (
     !key ||
     key.length < 32 ||
@@ -24,9 +23,9 @@ function verifyWebhook(raw, timestamp, signature, now = Date.now()) {
     Buffer.from(signature.slice(7)),
   );
 }
-function webhook(pool) {
+function webhook(pool, test = false) {
   return wrap(async (req, res) => {
-    if (process.env.CLICKSURVEY_WEBHOOK_ENABLED !== "true")
+    if (test ? !require("../agency/billing").testMode() : process.env.CLICKSURVEY_WEBHOOK_ENABLED !== "true")
       return res
         .status(503)
         .json({ error: "Completion webhook not activated" });
@@ -36,15 +35,18 @@ function webhook(pool) {
         req.rawBody,
         req.get("x-clicksurvey-timestamp"),
         req.get("x-clicksurvey-signature"),
+        Date.now(),
+        test ? (process.env.CLICKSURVEY_TEST_WEBHOOK_SECRET || "") : process.env.CLICKSURVEY_WEBHOOK_SECRET,
       )
     )
       return res.status(401).json({ error: "Invalid signature" });
     const b = req.body;
     if (
-      typeof b.eventId !== "string" ||
+      !b || typeof b.eventId !== "string" ||
       !/^[\w:.-]{1,100}$/.test(b.eventId) ||
       typeof b.surveyId !== "string" ||
       b.surveyId.length > 100 ||
+      (test ? !require("./agency-feedback").surveyIds.includes(b.surveyId) : b.surveyId.startsWith("test-agency:")) ||
       b.type !== "survey.completed" ||
       (b.rating != null &&
         (!Number.isInteger(b.rating) || b.rating < 1 || b.rating > 5)) ||
@@ -54,21 +56,14 @@ function webhook(pool) {
     )
       throw bad("Only anonymous aggregate completion fields are accepted");
     const digest = hash(req.rawBody);
+    const eventId = test ? "t:" + hash(b.eventId) : b.eventId;
     await transaction(pool, async (db) => {
-      const [old] = await rows(
-        db,
-        "SELECT payload_hash FROM vp_survey_completions WHERE event_id=? FOR UPDATE",
-        [b.eventId],
-      );
-      if (old) {
-        if (old.payload_hash !== digest)
-          throw bad("Event conflicts with prior payload", 409);
-        return;
-      }
       await db.execute(
-        "INSERT INTO vp_survey_completions VALUES (?,?,?,?,UTC_TIMESTAMP())",
-        [b.eventId, b.surveyId, b.rating ?? null, digest],
+        "INSERT INTO vp_survey_completions VALUES (?,?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE event_id=VALUES(event_id)",
+        [eventId, b.surveyId, b.rating ?? null, digest],
       );
+      const [stored] = await rows(db, "SELECT payload_hash FROM vp_survey_completions WHERE event_id=? FOR UPDATE", [eventId]);
+      if (stored.payload_hash !== digest) throw bad("Event conflicts with prior payload", 409);
     });
     res.json({ ok: true });
   });
@@ -94,7 +89,7 @@ function mount(router, pool, auth) {
           process.env.CLICKSURVEY_WEBHOOK_ENABLED === "true"
             ? await rows(
                 pool,
-                "SELECT survey_id,COUNT(*) AS responses,AVG(rating) AS satisfaction FROM vp_survey_completions GROUP BY survey_id",
+                "SELECT survey_id,COUNT(*) AS responses,AVG(rating) AS satisfaction FROM vp_survey_completions WHERE survey_id NOT LIKE 'test-agency:%' GROUP BY survey_id",
               )
             : null,
       }),

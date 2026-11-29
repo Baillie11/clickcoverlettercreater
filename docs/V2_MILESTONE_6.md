@@ -18,4 +18,22 @@ The delegated view is read-only. It includes selected career fields and recent a
 
 Migrations 018–023 add organisations, units, members, invitations, assignments and audit events. The legacy agencies, agency_members and agency_responses tables stay intact. Their roles and consent have not been mapped into new memberships, so existing legacy records grant no new privileges. Application rollback retains the additive tables. Test using the loopback migration runner and synthetic organisational memberships in a local database restore.
 
-Agency billing and licensing, reporting extensions and further ClickSurvey work remain later Milestone 6 increments. This increment does not modify the deployed application or any production database.
+The test commercial and feedback extensions below use the same agency roles. The deployed application and production databases are unchanged.
+
+## Agency test billing and licence enforcement
+
+The platform super administrator edits agency test plans at /dashboard/operations. The initial plans are Starter at AUD 49/month and Growth at AUD 99/month. Plan prices, availability, capacity and shared-summary entitlements are editable. The default seat and unit limits are demonstration values. A purchase snapshots the selected plan revision for one test month. Editing a plan affects subsequent test purchases. The org administrator uses the Agency workspace to simulate success or decline and to cancel a licence. Transactions are idempotent by organisation and request ID.
+
+Only agencies that explicitly activate a test licence are subject to its limits in test mode. Licence checks cover adding locations and groups, accepting staff/client invitations, and delegated summary access. A cancelled or expired test licence blocks those actions pending reactivation. Existing records stay available and client access revocation remains available. No checkout, card details, payment provider, real invoices, automatic renewal or compulsory billing are involved.
+
+Test writes require VP_AGENCY_TEST_MODE=true, NODE_ENV=development, HOST=127.0.0.1, MYSQL_HOST=127.0.0.1 and an isolated vitaepro_test or vitaepro_restore database, optionally with a test suffix.
+
+## Reporting and ClickSurvey
+
+The independently authenticated Operations page shows aggregate organisation and membership counts, agency test licences, vacancies, generated documents, preparation, manual submission, simulated verification and integration configuration. Existing individual analytics remain available on the admin dashboard. Daily AI call and token counters and preparation server failures are aggregated by Brisbane date. Cost appears only when both AUD-per-million environment rates (VP_AI_INPUT_AUD_PER_MILLION and VP_AI_OUTPUT_AUD_PER_MILLION) are configured and the provider supplied usage. It is an estimate, and there is no retroactive usage backfill.
+
+The agency simulation supports onboarding and consultant-support triggers. Both require an active opted-in client and respect email suppression. Support also requires current consultant sharing consent. Queueing is deduplicated per organisation, client and trigger. Dispatch rechecks eligibility and records accepted or suppressed outcomes locally without opening a connection to ClickSurvey. The existing live event-delivery path keeps its separate activation flags.
+
+The test completion endpoint is /dashboard/integrations/clicksurvey-test. In the isolated configuration, set CLICKSURVEY_TEST_WEBHOOK_SECRET to a distinct secret of at least 32 characters. Fixtures send an eventId, a surveyId of test-agency:agency_onboarding or test-agency:agency_support, the type survey.completed, and an optional rating from one to five. Sign the exact raw body with HMAC-SHA256 over timestamp, a dot and the body, using the timestamp and signature headers from the existing ClickSurvey contract. The handler rejects stale signatures, conflicting replays and additional identity fields. Completions are aggregated separately from live results and carry no client or invitation identifier.
+
+Migrations 024–029 add the plan catalogue, test licences and ledger, agency feedback queue and operations counters. The isolated rehearsal tests migrations, role and tenant enforcement, simulated billing, consent withdrawal, signed callbacks and mobile and desktop views. Live billing and ClickSurvey delivery require a separately authorised rollout.

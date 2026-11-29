@@ -282,7 +282,11 @@ function saveStore() {
 }
 
 // OpenAI setup
-const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
+const operations = require('./admin/operations');
+const openai = operations.trackAI(
+  process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null,
+  () => dbType === 'mysql' ? db : null
+);
 
 let aiQuotaExceeded = false;
 let aiQuotaExceededAt = null;
@@ -422,7 +426,7 @@ const corsOptions = {
   credentials: true
 };
 app.use(cors(corsOptions));
-app.use(express.json({ limit: '1mb', verify: (req,res,buffer) => { if(req.originalUrl==='/dashboard/integrations/clicksurvey') req.rawBody=Buffer.from(buffer); } }));
+app.use(express.json({ limit: '1mb', verify: (req,res,buffer) => { if(['/dashboard/integrations/clicksurvey','/dashboard/integrations/clicksurvey-test'].includes(req.originalUrl)) req.rawBody=Buffer.from(buffer); } }));
 
 // Disable caching
 app.use((req, res, next) => {
@@ -436,6 +440,7 @@ app.use((req, res, next) => {
 // Only browser assets are public; never serve repository source, exports or databases.
 const publicFiles = new Set(['index.html','app.html','profile.html','career-profile.html','career-profile.css','career-profile.js','response-library.html','response-library.js','jobs.html','jobs.js','jobs.css','prepare.html','prepare.js','prepare.css','submissions.html','submissions.js','simulation.html','simulation.js','agency.html','agency.js','application-document.html','application-document.js','application-document.css','ai-tools.html','dashboard.html','dashboard.js','script.js','styles.css','env.js','favicon.svg','coverLetterTemplates.js','privacy-preferences.js','file_00000000c0b072099e9e36002c00a3d1.png']);
 let administration = null;
+app.post('/dashboard/integrations/clicksurvey-test',(req,res,next)=>administration ? require('./admin/clicksurvey').webhook(db,true)(req,res,next) : res.status(503).json({error:'Integration unavailable'}));
 app.post('/dashboard/integrations/clicksurvey',(req,res,next)=>administration ? require('./admin/clicksurvey').webhook(db)(req,res,next) : res.status(503).json({error:'Integration unavailable'}));
 app.use('/dashboard', (req,res,next) => administration ? administration(req,res,next) : res.status(503).json({error:'Administration requires configured MySQL migrations and ADMIN_ENCRYPTION_KEY'}));
 app.get('/admin-dashboard.html', (req,res) => res.redirect('/dashboard/login'));
@@ -988,6 +993,12 @@ async function getUserFromAuth(req) {
 }
 
 require('./admin/customer').mount(app,()=>administration ? db : null,getUserFromAuth);
+app.use('/api/preparation', (req, res, next) => {
+  if (req.method === 'POST' && /^\/[^/]+\/draft$/.test(req.path)) res.once('finish', () => {
+    if (res.statusCode >= 500 && dbType === 'mysql') operations.record(db, { preparationFailures: 1 });
+  });
+  next();
+});
 require('./agency/index').mountAgencies(app, { getPool: () => dbType === 'mysql' ? db : null, authenticate: getUserFromAuth });
 require('./preparation').mountPreparation(app, {
   getPool: () => dbType === 'mysql' ? db : null,

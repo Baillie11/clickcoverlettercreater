@@ -12,7 +12,9 @@ async function migrate(pool) {
     '013-preparation-question-kinds.sql', '014-preparation-review.sql', '015-manual-submissions.sql',
     '016-simulation-settings.sql', '017-simulated-submissions.sql',
     '018-organisations.sql', '019-agency-units.sql', '020-agency-members.sql',
-    '021-agency-invites.sql', '022-agency-assignments.sql', '023-agency-events.sql'];
+    '021-agency-invites.sql', '022-agency-assignments.sql', '023-agency-events.sql',
+    '024-agency-plans.sql', '025-agency-plan-defaults.sql', '026-agency-licences.sql', '027-agency-billing-test.sql',
+    '028-agency-feedback-test.sql', '029-operations-daily.sql'];
   const conn = await pool.getConnection();
   let acquired = false;
   try {

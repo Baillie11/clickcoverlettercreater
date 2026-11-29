@@ -1,3 +1,4 @@
+const billing = require('./billing');
 const { randomUUID } = require('node:crypto');
 const { rows, transaction } = require('../admin/db');
 const { wrap } = require('../admin/security');
@@ -46,6 +47,23 @@ async function invite(db, org, unitId, role, address, actor, actorType) {
 function mountPlatformAgencies(router, pool, auth) {
   const permit = auth.permit('super');
   const root = '/api/agencies';
+  router.get('/api/agency-plans', permit, wrap(async (_req, res) => res.json({
+    testMode: billing.testMode(), plans: await billing.plans(pool)
+  })));
+  router.put('/api/agency-plans/:id', permit, wrap(async (req, res) => {
+    if (!billing.testMode()) throw bad('Agency test billing is unavailable.', 503);
+    const next = billing.planInput(req.body);
+    if (!Number.isInteger(req.body.revision) || req.body.revision < 1) throw bad("A valid plan revision is required.");
+    await transaction(pool, async db => {
+      const [result] = await db.execute(`UPDATE vp_agency_plans SET name=?,price_cents=?,limits_json=?,enabled=?,revision=revision+1
+        WHERE id=? AND revision=?`,
+        [next.name,next.priceCents,JSON.stringify(next.limits),Number(next.enabled),req.params.id,req.body.revision]);
+      if (!result.affectedRows) throw bad('Plan changed. Refresh before saving.', 409);
+      await db.execute("INSERT INTO vp_audit (actor,action,target,created_at) VALUES (?,'agency.test-plan.updated',?,UTC_TIMESTAMP())",
+        [req.admin.admin_id, req.params.id]);
+    });
+    res.sendStatus(204);
+  }));
   router.get(root, permit, wrap(async (_req, res) => {
     const organisations = await rows(pool, `SELECT o.id,o.name,
       (SELECT COUNT(*) FROM vp_org_members m WHERE m.org_id=o.id AND m.active=1) AS members
@@ -149,6 +167,7 @@ function mountAgencies(app, { getPool, authenticate }) {
         const previous = await member(db, candidate.org, user.id);
         if (previous?.active) throw bad('You are already an active member. Decline this invitation or ask the agency to review your membership.', 409);
         if (offer.role !== 'org-admin') await unit(db, candidate.org, offer.unitId);
+        await billing.checkLicence(db, candidate.org, offer.role === 'client' ? 'clients' : 'staff');
         await db.execute(`INSERT INTO vp_org_members (org_id,user_id,unit_id,role) VALUES (?,?,?,?)
           ON DUPLICATE KEY UPDATE unit_id=VALUES(unit_id),role=VALUES(role),active=1`,
           [candidate.org, user.id, offer.unitId, offer.role]);
@@ -183,10 +202,18 @@ function mountAgencies(app, { getPool, authenticate }) {
       permissions: { manageUnits: actor.role === 'org-admin', manageRoster: manages } };
   }));
 
+  app.get(workspace + '/billing', orgRoute(async (_req, db, org) => billing.billingView(db, org), { roles: ['org-admin'] }));
+  app.post(workspace + '/billing', orgRoute(async (req, db, org, actor) => {
+    const result = await billing.transactBilling(db, org, req.body);
+    if (!result.duplicate) await audit(db, org, actor.userId, 'test-billing.' + result.status, req.body.requestId);
+    return { status: result.status };
+  }, { roles: ['org-admin'] }));
+
   app.post(workspace + '/units', orgRoute(async (req, db, org, actor) => {
     const name = text(req.body?.name, 'Location or group name', 120, true);
     const type = req.body?.type;
     if (!['location','group'].includes(type)) throw bad('Choose location or group.');
+    await billing.checkLicence(db, org, 'units');
     const id = randomUUID();
     try { await db.execute('INSERT INTO vp_org_units (id,org_id,name,type) VALUES (?,?,?,?)', [id, org, name, type]); }
     catch (error) {
@@ -256,6 +283,7 @@ function mountAgencies(app, { getPool, authenticate }) {
     const [assignment] = await rows(db, 'SELECT consent FROM vp_org_assignments WHERE org_id=? AND consultant_id=? AND client_id=?',
       [org, actor.userId, req.params.id]);
     if (!canReadClient(actor, client, assignment)) throw bad('Client summary not found.', 404);
+    await billing.checkLicence(db, org, 'summaryReads');
     const [stored] = await rows(db, 'SELECT profile FROM vp_career_profiles WHERE user_id=?', [client.userId]);
     const profile = stored ? parseJson(stored.profile) : {};
     const career = profile.career || {};

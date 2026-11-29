@@ -28,6 +28,12 @@ function createRouter(pool) {
   router.post("/api/reset-password", recovery.reset);
   router.get(["/forgot-password", "/reset-password"], (req,res) => res.sendFile(path.join(__dirname,"public/password-reset.html")));
   router.use("/api", auth.requireAdmin);
+  require("./operations").mountOperations(router, pool, auth);
+  require("./agency-feedback").mountAgencyFeedback(router, pool, auth);
+  router.get("/operations", (req, res, next) => {
+    if (!require("./security").token(req)) return res.redirect("/dashboard/login");
+    auth.requireAdmin(req, res, () => auth.permit("super", "administrator", "analyst")(req, res, next));
+  }, (_req, res) => res.sendFile(path.join(__dirname, "public/operations.html")));
   require("../agency/index").mountPlatformAgencies(router, pool, auth);
   router.get("/agencies", (req, res, next) => {
     if (!require("./security").token(req)) return res.redirect("/dashboard/login");

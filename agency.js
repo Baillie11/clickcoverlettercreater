@@ -75,6 +75,39 @@
     if (!values.length) list.append(node('li', 'None'));
     parent.append(list);
   }
+  async function renderBilling(card, endpoint) {
+    const data = await request(endpoint + '/billing');
+    const price = cents => new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(cents/100);
+    const section = node('section');
+    const current = data.licence;
+    section.append(node('h3','Agency test licence'),node('p',current ? current.terms.name + ' · ' +
+      (current.active ? 'Active through ' + new Date(current.periodEnds).toLocaleDateString('en-AU',{timeZone:'Australia/Brisbane'}) :
+       current.status === 'cancelled' ? 'Cancelled' : 'Expired') : 'No agency test licence assigned.'));
+    if (data.testMode) {
+      section.append(node('p','Test transactions use simulated outcomes. No payment details are collected.'));
+      const keys = {units:'Locations and groups',staff:'Staff',clients:'Clients',summaryReads:'Shared summaries this month'};
+      listSection(section,'Usage',Object.entries(data.usage), ([key,value]) =>
+        node('li',keys[key] + ' · ' + value + (current ? ' / ' + current.terms.limits[key] : '')));
+      for (const item of data.plans) {
+        const line = node('p',item.name + ' · ' + price(item.priceCents) + ' per month ');
+        for (const [outcome,label] of [['succeeded','Simulate purchase'],['declined','Simulate decline']]) {
+          line.append(button(label, () => {
+            if (!confirm('Record a test transaction for ' + item.name + ' at ' + price(item.priceCents) + '?')) return;
+            mutate(() => request(endpoint + '/billing','POST',{
+              action:'purchase',requestId:crypto.randomUUID(),outcome,planId:item.id,planRevision:item.revision
+            }), outcome === 'succeeded' ? 'Test licence activated.' : 'Test decline recorded.');
+          }));
+        }
+        section.append(line);
+      }
+      if (current?.status === 'active') section.append(button('Cancel test licence', () => {
+        if (confirm('Cancel this agency test licence? Existing records are retained.')) mutate(
+          () => request(endpoint + '/billing','POST',{action:'cancel',requestId:crypto.randomUUID()}),'Test licence cancelled.');
+      }));
+      listSection(section,'Test transactions',data.transactions,item => node('li',item.status + ' · ' + price(item.amountCents)));
+    }
+    card.append(section);
+  }
   async function workspace(org) {
     const endpoint = '/organisations/' + org;
     const data = await request(endpoint);
@@ -155,7 +188,8 @@
         } catch (error) { status.textContent = error.message; }
       }), events);
     }
-    byId('documents').replaceChildren(card);
+    if (data.role === 'org-admin') await renderBilling(card, endpoint);
+    if (selected === org) byId('documents').replaceChildren(card);
   }
   async function load() {
     const data = await request('');
