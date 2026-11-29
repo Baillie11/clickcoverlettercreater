@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agency organisations | VitaePro</title>
+  <link rel="stylesheet" href="/dashboard/assets/community.css">
+  <script src="/dashboard/assets/agencies.js" defer></script>
+</head>
+<body>
+<main>
+  <a href="/dashboard">Administration</a>
+  <h1>Agency organisations</h1>
+  <form id="create">
+    <label>Organisation name <input name="name" maxlength="180" required></label>
+    <label>First administrator's VitaePro email <input name="email" type="email" maxlength="254" required></label>
+    <button>Create organisation and invitation</button>
+  </form>
+  <p id="status" role="status"></p>
+  <div id="organisations"></div>
+</main>
+</body>
+</html>
