@@ -9,7 +9,7 @@ async function migrate(pool) {
     '006-community-ratings.sql', '007-community-reports.sql',
     '008-job-vacancies.sql', '009-job-sources.sql', '010-job-preferences.sql',
     '011-preparation-packages.sql', '012-preparation-versions.sql',
-    '013-preparation-question-kinds.sql', '014-preparation-review.sql'];
+    '013-preparation-question-kinds.sql', '014-preparation-review.sql', '015-manual-submissions.sql'];
   const conn = await pool.getConnection();
   let acquired = false;
   try {

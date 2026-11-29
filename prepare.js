@@ -255,6 +255,17 @@
     for (const file of selectedFiles) manifestList.append(node('li', 'Supporting file · ' + file.filename));
     panel.append(manifestList);
     if (approved) {
+      const label = node('label', 'Manual application pathway');
+      const paths = node('select');
+      state.review.pathways.forEach((path, index) => paths.add(new Option(path.source + ' · ' + path.method, index)));
+      label.append(paths);
+      panel.append(label, button('Add to manual submission queue', () => {
+        const path = state.review.pathways[Number(paths.value)];
+        if (!path) return;
+        action(() => request('/manual-submission', 'PUT', {
+          pathway: Number(paths.value), applicationUrl: path.applicationUrl, manifestHash: state.review.manifestHash
+        }), 'Application added to the manual submission queue.');
+      }), link('Open submission queue', '/submissions.html'));
       panel.append(button('Download approved package (ZIP)', async () => {
         try { downloadFile(await request('/package-export', 'GET', undefined, true), 'vitaepro-application.zip'); }
         catch (error) { status.textContent = error.message; }

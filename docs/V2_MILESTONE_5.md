@@ -1,0 +1,11 @@
+# Milestone 5 manual submission and tracking
+
+Approve the current package in the preparation workspace, choose an application pathway, and add it to the manual queue. The queue binds that pathway and its advertisement summary to the approved version manifest. It links to the application page, offers the reviewed ZIP and lets candidates review and copy screening answers. Submission takes place separately on the selected application pathway.
+
+After submitting externally, the candidate explicitly confirms submission and may enter an employer reference. Confirmation and creation of one Applied tracker entry commit together. Repeat confirmations are idempotent. Removing a queued item leaves a history record and no Applied entry. The queue shows the later application tracker status when one exists. Its history records placement, removal and confirmation. It preserves the captured pathway and does not claim employer verification.
+
+If an approval, file or document version changes before submission, review and re-queue the current approved package. Download and confirmation reject stale queue manifests. The new queue prevents duplicate confirmations per candidate and canonical vacancy. Existing tracker records without a vacancy link remain as recorded. The new queue uses migration 015. Application rollback can retain the table. Assisted and automated submission are later work.
+
+## V1 test data
+
+The isolated preview imports from the existing 28 November 2026 backup. The importer requires a loopback database named vitaepro_test and reads the users and responses tables from a temporary source database. It maps original IDs to keyed test aliases while preserving response ownership, category, tags and timestamps. Common email and phone strings are redacted. Response prose can still contain identifying details and should stay on this computer. Accounts use test-only aliases. A single representative imported account has a randomly generated test password. Remaining imported accounts have disabled credentials. Production passwords, sessions, reset tokens, and unowned responses are excluded. The temporary source database is removed after the import. The verified preview imported 61 users and 188 owned responses, and skipped 50 responses without a matching owner. No external AI, email or job-board credentials are configured in the preview.

@@ -1,3 +1,4 @@
+const { mountManual, listManual } = require('./manual');
 const { randomUUID } = require('node:crypto');
 const { rows, transaction } = require('../admin/db');
 const { bad, text } = require('../jobs/listing');
@@ -112,13 +113,22 @@ function mountPreparation(app, { getPool, authenticate, getAI }) {
       const pool = getPool();
       if (!pool) return res.status(503).json({ error: 'Preparation storage is unavailable.' });
       const id = req.params.vacancyId;
-      if (!uuid.test(id)) throw bad('Vacancy not found.', 404);
+      if (id !== undefined && !uuid.test(id)) throw bad('Vacancy not found.', 404);
       await handler(req, res, pool, userId, id);
     } catch (error) {
       if (error.code === 'ER_NO_SUCH_TABLE') return res.status(503).json({ error: 'Preparation storage is unavailable.' });
       next(error);
     }
   };
+
+  async function approvedPackage(db, pkg, userId) {
+    const review = await getReview(db, pkg.id);
+    const result = assess(review, await allDocuments(db, pkg), await getAttachments(db, userId, review.settings.attachmentIds, false, true));
+    if (!result.approved) throw bad('Approve the current package before queueing or confirming submission.', 409);
+    return result;
+  }
+  mountManual(app, route, owner, { packageFor, approvedPackage });
+  app.get('/api/manual-submissions', owner(async (_req, res, pool, userId) => res.json({ submissions: await listManual(pool, userId) })));
 
   app.get(route, owner(async (_req, res, pool, userId, id) => {
     const { profile, revision } = await profileFor(pool, userId);
@@ -140,7 +150,8 @@ function mountPreparation(app, { getPool, authenticate, getAI }) {
     res.json({ job, gaps: gapsFrom(job, profile), profileRevision: revision, documents, suggested, aiAvailable: Boolean(getAI()), status,
       review: { revision: review.revision, settings: review.settings, availableFiles, selectedFiles,
         required: assessment.required, pending: assessment.pending, missingFiles: assessment.missingFiles,
-        ready: assessment.ready, approved: assessment.approved, manifest: assessment.manifest }
+        ready: assessment.ready, approved: assessment.approved, manifest: assessment.manifest, manifestHash: assessment.approved ? assessment.hash : null,
+        pathways: pkg ? parseJson(pkg.jobSnapshot).pathways : [] }
     });
   }));
 
@@ -182,7 +193,7 @@ function mountPreparation(app, { getPool, authenticate, getAI }) {
     res.sendStatus(204);
   }));
 
-  app.get(route + '/package-export', owner(async (_req, res, pool, userId, id) => {
+  app.get(route + '/package-export', owner(async (req, res, pool, userId, id) => {
     const jobPackage = await transaction(pool, async db => {
       const pkg = await packageFor(db, userId, id, true);
       if (!pkg) throw bad('Package not found.', 404);
@@ -191,6 +202,8 @@ function mountPreparation(app, { getPool, authenticate, getAI }) {
       const files = await getAttachments(db, userId, review.settings.attachmentIds, true, true);
       const result = assess(review, documents, files);
       if (!result.approved) throw bad('Approve the current package before downloading.', 409);
+      if (req.query.manifestHash !== undefined && req.query.manifestHash !== result.hash)
+        throw bad('The package changed. Review and queue it again before downloading.', 409);
       return { documents, required: result.required, files };
     });
     res.attachment('vitaepro-application.zip').type('application/zip')
