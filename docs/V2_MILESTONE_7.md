@@ -68,4 +68,27 @@ Run `node scripts/isolated-load.js http://127.0.0.1:<port>` against a fresh, dis
 | 40 | 30 s | Mixed | 29,015 | 965.5 | 59.9 ms | 71.3 ms | 0 |
 | 100 | 30 s | Mixed | 19,513 | 647.4 | 216.0 ms | 255.9 ms | 0 |
 
-The isolation check verified all 4,852 acknowledged draft writes by owner, with no duplicates and each status still Draft. At 100 concurrent clients, the job listings route had the highest p95 at 265.7 ms. The benchmark used the Windows development host with eight logical processors and MariaDB 11.4.14. App, database and generator shared the host. Traffic stayed on loopback and bypassed the phone preview. The results provide a local benchmark with a small synthetic dataset. Representative hosted-data and sustained load validation remain open.
+The isolation check verified all 4,852 acknowledged draft writes by owner, with no duplicates and each status still Draft. At 100 concurrent clients, the job listings route had the highest p95 at 265.7 ms. The benchmark used the Windows development host with eight logical processors and MariaDB 11.4.14. App, database and generator shared the host. Traffic stayed on loopback and bypassed the phone preview. The results provide a local benchmark with a small synthetic dataset.
+
+## Sustained test with realistic candidate histories
+
+Run `node scripts/isolated-load.js http://127.0.0.1:<port> --sustained` against a fresh local MariaDB-backed instance. Use a separate instance from the phone preview. The runner creates 192 synthetic candidates through the app API with verified profiles, four occupations, different skills and locations, and three cohort sizes. Vacancy counts range from 18 to 95 per candidate, responses from 16 to 80, and existing applications from 12 to 65 across four statuses. The workload rotates through all candidate accounts.
+
+The schedule uses a 30-second read warmup, five consecutive one-minute mixed-traffic windows at 60 concurrent clients, a one-minute peak at 120, and a 45-second recovery at 20. Mixed traffic is 90% reads and 10% draft writes. The runner records request counts, error counts, throughput and p95/p99 by window and route. It reads each candidate's tracker after the run to check that every acknowledged draft is present exactly once, has the Draft status, and is visible only to its owner.
+
+The 29 November 2026 run seeded 192 verified profiles, 6,816 vacancy links, 5,728 responses and 4,584 existing applications. All 367,568 requests completed without errors across the 7-minute 15-second schedule. The owner-by-owner audit verified all 32,630 new drafts. The app and database were stopped after verification.
+
+| Phase | Concurrent clients | Requests | Requests/s | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Warmup | 20 | 41,224 | 1,373.0 | 21.6 ms | 27.5 ms |
+| Minute 1 | 60 | 65,839 | 1,096.1 | 79.7 ms | 100.5 ms |
+| Minute 2 | 60 | 62,759 | 1,044.6 | 80.9 ms | 99.1 ms |
+| Minute 3 | 60 | 46,104 | 767.4 | 121.2 ms | 153.1 ms |
+| Minute 4 | 60 | 43,848 | 729.7 | 115.0 ms | 137.5 ms |
+| Minute 5 | 60 | 42,775 | 711.4 | 121.4 ms | 152.7 ms |
+| Peak | 120 | 38,543 | 640.4 | 273.5 ms | 330.9 ms |
+| Recovery | 20 | 26,476 | 587.8 | 50.7 ms | 64.0 ms |
+
+At fixed concurrency, throughput fell from 1,096.1 to 711.4 requests per second as the workload added drafts. The jobs listing endpoint had the highest peak-window p95 at 346.6 ms. The tracker reads and serializes each candidate’s full application history, and jobs discovery scores and sorts matching records before pagination. These are code paths to profile separately. This run did not isolate either as the cause of the throughput decline.
+
+The app, MariaDB and the generator shared one Windows host. Sampled app and MariaDB working sets peaked at 233.1 MiB and 158.8 MiB. Timing includes loopback transport and response parsing in the generator. The workload covers candidate API reads and draft writes. Hosting latency, document exports and external integrations require separate performance validation.
