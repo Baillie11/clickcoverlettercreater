@@ -1,7 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const { rows } = require('../admin/db');
 const { bad, keys, digest, likelySame } = require('./listing');
-const { evaluate, outcomes, todayInBrisbane } = require('./matching');
+const { prepareEvaluation, outcomes, todayInBrisbane } = require('./matching');
 
 const ownerSourceLimit = 1000;
 
@@ -73,7 +73,11 @@ async function ingest(pool, userId, listings) {
 }
 
 function aggregate(id, listings, profile, settings, today) {
-  const ranked = listings.map(listing => ({ listing, match: evaluate(listing, profile, settings, today) }));
+  return aggregateWithEvaluator(id, listings, prepareEvaluation(profile, settings, today), settings.thresholds);
+}
+
+function aggregateWithEvaluator(id, listings, evaluate, thresholds) {
+  const ranked = listings.map(listing => ({ listing, match: evaluate(listing) }));
   const active = ranked.filter(item => !item.match.closed);
   const relevant = active.length ? active : ranked;
   relevant.sort((a, b) =>
@@ -104,7 +108,7 @@ function aggregate(id, listings, profile, settings, today) {
       applicationUrl: item.applicationUrl || item.originalUrl, method: item.applicationMethod,
       contact: item.employerContact, closing: item.closing
     })),
-    match: { ...result, thresholds: outcomes(result, settings.thresholds) }
+    match: { ...result, thresholds: outcomes(result, thresholds) }
   };
 }
 
@@ -117,11 +121,11 @@ async function findJobs(pool, userId, profile, settings, view, offset, query) {
     group.push(parseJson(source.listing));
     groups.set(source.vacancy_id, group);
   }
-  const today = todayInBrisbane();
+  const evaluate = prepareEvaluation(profile, settings);
   const needle = query.toLowerCase();
   const jobs = [...groups].filter(([, listings]) => !needle || listings.some(listing =>
     [listing.title, listing.employer, listing.location, listing.industry, listing.description].some(value => value.toLowerCase().includes(needle))))
-    .map(([id, listings]) => aggregate(id, listings, profile, settings, today))
+    .map(([id, listings]) => aggregateWithEvaluator(id, listings, evaluate, settings.thresholds))
     .filter(job => view === 'all' || job.match.thresholds.discover.eligible)
     .sort((a, b) => b.match.score - a.match.score);
   return { jobs: jobs.slice(offset, offset + 12), total: jobs.length, more: offset + 12 < jobs.length };

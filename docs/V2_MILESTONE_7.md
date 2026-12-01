@@ -92,3 +92,28 @@ The 29 November 2026 run seeded 192 verified profiles, 6,816 vacancy links, 5,72
 At fixed concurrency, throughput fell from 1,096.1 to 711.4 requests per second as the workload added drafts. The jobs listing endpoint had the highest peak-window p95 at 346.6 ms. The tracker reads and serializes each candidate’s full application history, and jobs discovery scores and sorts matching records before pagination. These are code paths to profile separately. This run did not isolate either as the cause of the throughput decline.
 
 The app, MariaDB and the generator shared one Windows host. Sampled app and MariaDB working sets peaked at 233.1 MiB and 158.8 MiB. Timing includes loopback transport and response parsing in the generator. The workload covers candidate API reads and draft writes. Hosting latency, document exports and external integrations require separate performance validation.
+
+## Discovery and tracker performance follow-up
+
+Job discovery prepared and tokenized the same candidate evidence again for every listing. It now prepares evidence once per owner request, reuses requirement decisions across listings, and retrieves the profile and job preferences in one database query. A 95-source local comparison returned identical search, threshold, ranking and pagination results in 12 cases. The in-process benchmark took 849 ms before and 321 ms after for 160 iterations.
+
+The tracker query used an owner index followed by a filesort. MariaDB's plan on populated synthetic data uses `vp_applications_owner_date` and drops the filesort when that index is available. Apply the existing admin migration command to create this index idempotently. The tracker continues returning all owner records for its existing callers.
+
+The MySQL session check now joins the session and user lookup. The suspension check remains a separate indexed query. An initial combined join scanned the customer state table because the archived and test schemas have different encodings for user and customer IDs. That implementation was discarded before the full rerun.
+
+The unchanged 7-minute 15-second workload used the same 192 candidates and seed counts. It completed **193,093 requests with zero errors**. The audit verified **17,314 new drafts**, with one row per acknowledged write, Draft status, and owner-only visibility. The archived V1 database smoke check ran the index migration twice, preserved all 28 legacy checksums, and verified draft reads, submission confirmation, account suspension and session revocation.
+
+| Phase | Concurrent clients | Requests/s | p95 |
+| --- | ---: | ---: | ---: |
+| Warmup | 20 | 662.9 | 50.7 ms |
+| Minute 1 | 60 | 471.9 | 163.9 ms |
+| Minute 2 | 60 | 457.9 | 170.6 ms |
+| Minute 3 | 60 | 454.4 | 177.3 ms |
+| Minute 4 | 60 | 412.6 | 189.5 ms |
+| Minute 5 | 60 | 410.5 | 190.6 ms |
+| Peak | 120 | 391.7 | 401.5 ms |
+| Recovery | 20 | 373.5 | 72.0 ms |
+
+The sustained run delivered lower absolute throughput than the earlier run. Other host processes shared CPU during this measurement, so the cross-run difference cannot be attributed to the patch alone. The full-history tracker response also grows as drafts accumulate. The index removes the sort, while fetching and serializing the full result remains proportional to the number of owner records.
+
+A same-session check alternated the baseline and updated app in four five-second windows at 20 concurrent clients against one synthetic database. It seeded 60 vacancies and 100 drafts for each of 20 candidates and split reads between the jobs list and tracker. Both builds used the same database indexes for this check. The baseline delivered 135–136 requests/s and the updated build delivered 196–210 requests/s. Job listing p95 fell from 215.6–227.9 ms to 132.0–154.9 ms. Tracker p95 fell from 152.2–154.8 ms to 108.2–123.2 ms. The index effect was verified separately by the query plans.

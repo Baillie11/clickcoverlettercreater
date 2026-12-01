@@ -594,7 +594,10 @@ const DB = {
 
   async findSessionByToken(token) {
     if (dbType === 'mysql') {
-      const [rows] = await db.execute('SELECT * FROM sessions WHERE token = ?', [token]);
+      const [rows] = await db.execute(`SELECT sessions.userId, sessions.expiresAt,
+        users.id AS ownerId, users.username
+        FROM sessions LEFT JOIN users ON users.id = sessions.userId
+        WHERE sessions.token = ?`, [token]);
       return rows[0] || null;
     } else if (dbType === 'sqlite') {
       return db.prepare('SELECT * FROM sessions WHERE token = ?').get(token) || null;
@@ -978,7 +981,9 @@ async function getUserFromAuth(req) {
       return null;
     }
     
-    const user = await DB.findUserById(session.userId);
+    const user = dbType === 'mysql'
+      ? session.ownerId && { id: session.ownerId, username: session.username }
+      : await DB.findUserById(session.userId);
     if (!user) return null;
     if (process.env.ADMIN_ENCRYPTION_KEY && dbType === 'mysql') {
       const [state] = await db.execute('SELECT status FROM vp_customer_state WHERE user_id=?',[user.id]);

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { normalizeListing, keys, likelySame } = require('../jobs/listing');
 const { settingsFrom, evaluate, outcomes } = require('../jobs/matching');
-const { aggregate } = require('../jobs/store');
+const { aggregate, findJobs } = require('../jobs/store');
 const { createProviders } = require('../jobs/providers');
 
 const advertisement = {
@@ -70,6 +70,26 @@ test('a conflicting active duplicate cannot bypass the candidate’s mandatory e
   assert.equal(duplicate.pathways.length, 2);
   assert.equal(duplicate.match.excluded, true);
   assert.equal(duplicate.match.thresholds.discover.eligible, false);
+});
+
+test('discovery reuses evidence within an owner request and preserves grouped search', async () => {
+  const alternate = listing({ location: 'Perth', workArrangement: 'onsite' });
+  const direct = listing({ workArrangement: 'remote' });
+  const fixtures = new Map([
+    ['owner', [{ vacancy_id: 'shared', listing: JSON.stringify(direct) },
+      { vacancy_id: 'shared', listing: JSON.stringify(alternate) }]],
+    ['other', [{ vacancy_id: 'different', listing: JSON.stringify(direct) }]]
+  ]);
+  const db = { execute: async (_sql, [owner]) => [fixtures.get(owner)] };
+  const settings = settingsFrom({ constraints: { workArrangements: ['remote'] } });
+  const all = await findJobs(db, 'owner', profile, settings, 'all', 0, 'Perth');
+  assert.equal(all.total, 1);
+  assert.equal(all.jobs[0].pathways.length, 2);
+  assert.equal(all.jobs[0].match.excluded, true);
+  assert.equal((await findJobs(db, 'owner', profile, settings, 'discovered', 0, '')).total, 0);
+  const other = await findJobs(db, 'other', {}, settings, 'all', 0, '');
+  assert.equal(other.jobs[0].id, 'different');
+  assert.equal(other.jobs[0].match.criteria.find(c => c.name === 'Essential requirements').items[0].state, 'unknown');
 });
 
 test('the provider registry does not advertise submission or an unconfigured feed', async () => {

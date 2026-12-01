@@ -30,9 +30,12 @@ function settingsFrom(input = {}, fallbackMode = 'related') {
   return { mode, thresholds, constraints };
 }
 
+const brisbaneDate = new Intl.DateTimeFormat('en', {
+  timeZone: 'Australia/Brisbane', year: 'numeric', month: '2-digit', day: '2-digit'
+});
+
 function todayInBrisbane() {
-  const parts = new Intl.DateTimeFormat('en', { timeZone: 'Australia/Brisbane', year: 'numeric', month: '2-digit', day: '2-digit' })
-    .formatToParts(new Date());
+  const parts = brisbaneDate.formatToParts(new Date());
   const fields = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return [fields.year, fields.month, fields.day].join('-');
 }
@@ -56,12 +59,20 @@ function overlap(needle, values) {
 function positive(lines) {
   return lines.flatMap(entries).filter(line => !/\b(?:no|not|never|without|lack(?:ing)?|unlicensed|expired)\b/i.test(line));
 }
-function evidenceFor(requirements, values, gaps) {
-  return requirements.map(requirement => {
-    if (gaps.some(gap => identical(gap, requirement))) return { requirement, state: 'conflict' };
-    if (values.some(value => hasPhrase(value, requirement))) return { requirement, state: 'strong' };
-    if (overlap(requirement, values) >= 0.5) return { requirement, state: 'partial' };
-    return { requirement, state: 'unknown' };
+function requirementEvidence(values, gaps) {
+  const facts = values.map(value => ' ' + normal(value) + ' ');
+  const evidence = tokens(values.join(' '));
+  const cache = new Map();
+  return requirements => requirements.map(requirement => {
+    if (!cache.has(requirement)) {
+      const value = normal(requirement);
+      const targets = tokens(requirement);
+      const state = value && gaps.has(value) ? 'conflict' :
+        value && facts.some(fact => fact.includes(' ' + value + ' ')) ? 'strong' :
+        targets.size && [...targets].filter(word => evidence.has(word)).length / targets.size >= 0.5 ? 'partial' : 'unknown';
+      cache.set(requirement, state);
+    }
+    return { requirement, state: cache.get(requirement) };
   });
 }
 function preferenceEvidence(actual, preferred) {
@@ -120,7 +131,7 @@ function hardCriteria(listing, settings) {
   return checks;
 }
 
-function evaluate(listing, profile, settings, today = todayInBrisbane()) {
+function prepareEvaluation(profile, settings, today = todayInBrisbane()) {
   const career = profile.career || {};
   const preferences = profile.preferences || {};
   const directions = profile.directions || [];
@@ -131,16 +142,29 @@ function evaluate(listing, profile, settings, today = todayInBrisbane()) {
   const experience = positive([career.employment, career.industries, career.achievements]);
   const qualifications = positive([career.qualifications, career.licenses, career.education]);
   const allFacts = [...skills, ...experience, ...qualifications];
-  const gaps = settings.constraints.confirmedGaps;
+  const gaps = new Set(settings.constraints.confirmedGaps.map(normal));
+  const evidence = {
+    experience: requirementEvidence(experience, gaps),
+    qualifications: requirementEvidence(qualifications, gaps),
+    facts: requirementEvidence(allFacts, gaps),
+    skills: requirementEvidence(skills, gaps)
+  };
+  return listing => evaluateListing(listing, settings, today, {
+    hasCareer: Boolean(profile.career), titles, objectives, industries, preferences, evidence
+  });
+}
+
+function evaluateListing(listing, settings, today, context) {
+  const { hasCareer, titles, objectives, industries, preferences, evidence } = context;
   const title = titles.some(value => identical(value, listing.title)) ? 'strong' :
     titles.some(value => overlap(listing.title, [value]) >= 0.5) ? 'partial' : 'unknown';
   const criteria = [
     { name: 'Career direction and job title', weight: 24, items: [{ requirement: listing.title, state: title }] },
-    { name: 'Relevant experience', weight: 15, items: evidenceFor(listing.experience, experience, gaps) },
-    { name: 'Qualifications', weight: 15, items: evidenceFor(listing.qualifications, qualifications, gaps) },
-    { name: 'Essential requirements', weight: 17, items: evidenceFor(listing.essential, allFacts, gaps) },
-    { name: 'Desirable requirements', weight: 5, items: evidenceFor(listing.desirable, allFacts, gaps) },
-    { name: 'Professional and transferable skills', weight: 12, items: evidenceFor(listing.skills, skills, gaps) },
+    { name: 'Relevant experience', weight: 15, items: evidence.experience(listing.experience) },
+    { name: 'Qualifications', weight: 15, items: evidence.qualifications(listing.qualifications) },
+    { name: 'Essential requirements', weight: 17, items: evidence.facts(listing.essential) },
+    { name: 'Desirable requirements', weight: 5, items: evidence.facts(listing.desirable) },
+    { name: 'Professional and transferable skills', weight: 12, items: evidence.skills(listing.skills) },
     { name: 'Location', weight: 5, items: listing.location && entries(preferences.locations).length ?
       [{ requirement: listing.location, state: preferenceEvidence(listing.location, entries(preferences.locations)) }] : [] },
     { name: 'Employment preferences', weight: 4, items: [
@@ -174,7 +198,7 @@ function evaluate(listing, profile, settings, today = todayInBrisbane()) {
   const requiredEvidence = [...criteria[2].items, ...criteria[3].items];
   const confirmedGap = requiredEvidence.some(item => item.state === 'conflict');
   const requirementsMissing = requiredEvidence.length === 0;
-  const verificationRequired = !profile.career || requirementsMissing || hard.some(item => item.state === 'unknown') || requiredEvidence.some(item => item.state !== 'strong');
+  const verificationRequired = !hasCareer || requirementsMissing || hard.some(item => item.state === 'unknown') || requiredEvidence.some(item => item.state !== 'strong');
   const closed = Boolean(listing.closing && listing.closing < today);
   const excluded = hard.some(item => item.state === 'conflict') || confirmedGap;
   return { score, scoreBasis: { earned: Number(numerator.toFixed(1)), available: denominator }, criteria, hard, modeMatches, closed, excluded, verificationRequired, requirementsMissing };
@@ -189,4 +213,8 @@ function outcomes(result, thresholds) {
   }));
 }
 
-module.exports = { settingsFrom, todayInBrisbane, evaluate, outcomes };
+function evaluate(listing, profile, settings, today) {
+  return prepareEvaluation(profile, settings, today)(listing);
+}
+
+module.exports = { settingsFrom, todayInBrisbane, evaluate, outcomes, prepareEvaluation };

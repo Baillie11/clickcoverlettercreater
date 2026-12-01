@@ -38,6 +38,11 @@ async function migrate(pool) {
     );
     if (!indexes.length)
       await c.query("CREATE INDEX vp_users_created ON users(createdAt,id)");
+    const [trackerIndexes] = await c.query(
+      "SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='applications' AND INDEX_NAME='vp_applications_owner_date' LIMIT 1",
+    );
+    if (!trackerIndexes.length)
+      await c.query("CREATE INDEX vp_applications_owner_date ON applications(userId,date)");
   } finally {
     await c.query("SELECT RELEASE_LOCK('vitaepro_admin_migrations')");
     c.release();

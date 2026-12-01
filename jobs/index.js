@@ -20,14 +20,16 @@ function mountJobs(app, { getPool, authenticate, feedFile }) {
   };
 
   async function config(pool, userId) {
-    const [[summary]] = await pool.execute('SELECT profile,revision FROM vp_career_profiles WHERE user_id=?', [userId]);
-    const [[saved]] = await pool.execute('SELECT settings,revision FROM vp_job_preferences WHERE user_id=?', [userId]);
-    const profile = summary ? parseJson(summary.profile) : {};
+    const [[saved]] = await pool.execute(`SELECT profile.profile, preferences.settings, preferences.revision
+      FROM (SELECT ? AS user_id) AS candidate
+      LEFT JOIN vp_career_profiles AS profile ON profile.user_id = candidate.user_id
+      LEFT JOIN vp_job_preferences AS preferences ON preferences.user_id = candidate.user_id`, [userId]);
+    const profile = saved.profile ? parseJson(saved.profile) : {};
     return {
       profile,
-      profileSaved: Boolean(summary),
-      settings: settingsFrom(saved ? parseJson(saved.settings) : {}, profile.preferences?.discoveryMode),
-      revision: saved?.revision || 0
+      profileSaved: saved.profile !== null,
+      settings: settingsFrom(saved.settings ? parseJson(saved.settings) : {}, profile.preferences?.discoveryMode),
+      revision: saved.revision || 0
     };
   }
   app.get(route + '/providers', owner(async (_req, res) => {
