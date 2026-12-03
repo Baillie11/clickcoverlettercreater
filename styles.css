@@ -731,27 +731,6 @@ body.theme-dark .auth-card .field-hint { color: #999; }
 
 .app-nav a:hover { color: var(--text); }
 
-.app-nav .ai-tools-link {
-  pointer-events: auto;
-  padding: 8px 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #ffffff;
-  color: var(--text);
-  box-shadow: 0 10px 22px rgba(17, 24, 39, 0.08);
-}
-
-.app-nav .ai-tools-link.active,
-.app-nav .ai-tools-link:hover {
-  border-color: rgba(162, 67, 20, 0.35);
-  background: #fff8ed;
-  color: var(--text);
-}
-
-.app-nav .ai-tools-link.active {
-  border-bottom: 1px solid rgba(162, 67, 20, 0.35);
-}
-
 .nav-btn { 
   background: rgba(255,255,255,0.15); 
   color: #fff; 

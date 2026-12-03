@@ -5041,7 +5041,7 @@
     
     if (signedIn) {
       // Show user section with welcome message
-      if (DOM.userSection) DOM.userSection.style.display = 'flex';
+      if (DOM.userSection) DOM.userSection.hidden = false;
       if (DOM.welcomeMessage) {
         const firstName = appState.profile?.firstName || username;
         DOM.welcomeMessage.textContent = `Welcome back, ${firstName}`;
@@ -5049,12 +5049,12 @@
       if (DOM.authBtn) DOM.authBtn.style.display = 'none';
     } else {
       // Show auth button, hide user section
-      if (DOM.userSection) DOM.userSection.style.display = 'none';
+      if (DOM.userSection) DOM.userSection.hidden = true;
       if (DOM.authBtn) DOM.authBtn.style.display = '';
     }
     // Gate the app with the auth landing overlay
     if (DOM.authModal) {
-      document.querySelectorAll('body > .skip-link, body > .app-header, body > .app-container').forEach(element => {
+      document.querySelectorAll('body > .skip-link, body > .vitaepro-header, body > .app-container').forEach(element => {
         element.inert = !signedIn;
       });
       if (signedIn) {

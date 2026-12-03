@@ -11,30 +11,17 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.11.2/html2pdf.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link rel="stylesheet" href="/app-header.css">
+  <script src="/app-header.js" defer></script>
 </head>
 <body class="ai-tools-page">
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
-  <header class="app-header">
-      <h1>VitaePro</h1>
-    <nav class="app-nav">
-      <div class="nav-left">
-        <a href="app.html">Create Letter</a>
-        <a href="dashboard.html">Dashboard</a>
-        <a href="profile.html">Profile</a>
-        <a href="/career-profile.html">Career profile</a>
-        <a href="/response-library.html">Response library</a>
-      </div>
-      <div class="nav-center">
-        <a href="ai-tools.html" class="ai-tools-link active">AI Tools</a>
-      </div>
-      <div class="nav-right">
-        <div id="userSection" class="user-section">
-          <span id="welcomeMessage" class="welcome-text"></span>
-          <a href="#" id="logoutLink" class="logout-link">Sign Out</a>
-        </div>
-      </div>
-    </nav>
+  <header class="vitaepro-header" data-home-heading="true">
+    <div id="userSection" class="user-section" hidden>
+      <span id="welcomeMessage" class="welcome-text"></span>
+      <a href="#" id="logoutLink" class="logout-link">Sign Out</a>
+    </div>
   </header>
 
 
@@ -214,7 +201,7 @@
   </div>
 
   <script src="env.js?v=12"></script>
-  <script src="script.js?v=21"></script>
+  <script src="script.js?v=22"></script>
   <script src="/privacy-preferences.js"></script>
 </body>
 </html>

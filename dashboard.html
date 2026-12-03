@@ -7,28 +7,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=18" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="/app-header.css">
+  <script src="/app-header.js" defer></script>
 </head>
 <body class="dashboard-page">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <header class="app-header">
-    <h1>VitaePro</h1>
-    <nav class="app-nav">
-      <div class="nav-left">
-        <a href="app.html">Create Letter</a>
-        <a href="dashboard.html" class="active">Dashboard</a>
-        <a href="profile.html">Profile</a>
-        <a href="/career-profile.html">Career profile</a>
-        <a href="/jobs.html">Job discovery</a>
-        <a href="/response-library.html">Response library</a>
-      </div>
-      <div class="nav-center">
-        <a href="ai-tools.html" class="ai-tools-link">AI Tools</a>
-      </div>
-      <!-- Auth UI removed from dashboard page -->
-      <a href="/submissions.html">Submission queue</a>
-  <a href="/agency.html">Agency workspace</a>
-</nav>
-  </header>
+  <header class="vitaepro-header" data-home-heading="true"></header>
 
   <div class="app-container dashboard-container">
     <main id="main-content" tabindex="-1" class="dashboard-panel">
@@ -268,7 +252,7 @@
   </div>
 
   <script src="env.js?v=12"></script>
-  <script src="script.js?v=21"></script>
+  <script src="script.js?v=22"></script>
   <script src="dashboard.js?v=14"></script>
   <script src="/privacy-preferences.js"></script>
 </body>

@@ -1,0 +1,54 @@
+.vitaepro-header {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .75rem 1rem .5rem;
+  background: #f7f5ef;
+  color: #111827;
+  border-bottom: 1px solid #d8d7d0;
+  font: 100%/1.5 'Segoe UI', system-ui, sans-serif;
+  text-align: center;
+}
+.vitaepro-header .vitaepro-brand {
+  margin: 0;
+  font-size: 1.42rem;
+  font-weight: 800;
+}
+.vitaepro-header .vitaepro-menu {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1rem;
+  max-width: 90rem;
+  margin: .25rem auto 0;
+  padding: 0;
+}
+.vitaepro-menu a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  color: #475569;
+  font-size: .9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.vitaepro-menu a:hover { text-decoration: underline; }
+.vitaepro-menu a[aria-current='page'] { border-bottom-color: #a24314; color: #111827; }
+.vitaepro-menu .vitaepro-ai-link { font-weight: 800; }
+.vitaepro-header .vitaepro-menu a:focus-visible { outline: 3px solid #17679b; outline-offset: 2px; }
+.vitaepro-header .user-section {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+}
+.vitaepro-header .user-section[hidden] { display: none; }
+body > .vitaepro-header + .app-container { margin-top: 0; }
+
+body.theme-dark .vitaepro-header { background: #141a2a; color: #e8edf7; border-color: #273653; }
+body.theme-dark .vitaepro-menu a { color: #c1cde2; }
+body.theme-dark .vitaepro-menu a[aria-current='page'] { color: #fff; border-bottom-color: #ffb38d; }
+body.theme-dark .vitaepro-header .vitaepro-menu a:focus-visible { outline-color: #91dcff; }
+
+@media print {
+  .vitaepro-header { display: none; }
+}
